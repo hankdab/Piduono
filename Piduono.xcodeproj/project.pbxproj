@@ -1,0 +1,374 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		052BD21AA013639BFA4C22FD /* PianoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C10E82242A563380B82A050 /* PianoApp.swift */; };
+		12FD384F2AA67D523C7D95D5 /* About.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B678161D3728C8A28753027 /* About.swift */; };
+		1CD11105B48CCB0592AC7E5C /* TranscriptionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DB122BF93BD17DFCD37AB8D /* TranscriptionView.swift */; };
+		1D46D3B74E68FBC8F4EA738F /* Music.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AE722A285EF46D07DD72273 /* Music.swift */; };
+		285F44E30F1C3BCD8B90468B /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = 1BA5C737A1E418A59213EA03 /* LICENSE */; };
+		28C103E182D5045FF745E40B /* Probe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09282DC0CF900ADA5C6CFD2F /* Probe.swift */; };
+		2E8167E8D02CBF2E9D0DB6E8 /* Audio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F3313E05B40124BDF37ECD4 /* Audio.swift */; };
+		52DEB4DAB59EECB2AB7DED9C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 53CF1A0249ECD999388D7C0E /* PrivacyInfo.xcprivacy */; };
+		5F86054D0AA7F7F791E80C15 /* Take.swift in Sources */ = {isa = PBXBuildFile; fileRef = D42AC1D7FC855E42C41C0CA3 /* Take.swift */; };
+		794D06CA46FA500A57ED832A /* LibraryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B6C96A8482DB3F6C5405E08 /* LibraryViews.swift */; };
+		AE059A45F98A323CAC29616A /* Keyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7342BACE36E649F6A5255DAD /* Keyboard.swift */; };
+		B11D81AD1A75E77738424313 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79065CE80CD4EEBCAB609E92 /* Studio.swift */; };
+		B610BC0DF56DC39F52BE0C46 /* duoprobe.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = AC2920D422F39FF0EE4CF9B7 /* duoprobe.mp3 */; };
+		CDABC0D3E69354D76F8C7D79 /* Transcriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = D32855B9DE5792A43B9FE537 /* Transcriber.swift */; };
+		F2587D8ECAFE73597207199D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CED7DBBEF963A6002D6AB284 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		09282DC0CF900ADA5C6CFD2F /* Probe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Probe.swift; sourceTree = "<group>"; };
+		0DB122BF93BD17DFCD37AB8D /* TranscriptionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptionView.swift; sourceTree = "<group>"; };
+		1BA5C737A1E418A59213EA03 /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
+		1C10E82242A563380B82A050 /* PianoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PianoApp.swift; sourceTree = "<group>"; };
+		3AE722A285EF46D07DD72273 /* Music.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Music.swift; sourceTree = "<group>"; };
+		4B6C96A8482DB3F6C5405E08 /* LibraryViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryViews.swift; sourceTree = "<group>"; };
+		53CF1A0249ECD999388D7C0E /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		5A84F3D700B044A42D2CCCDA /* Piduono.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Piduono.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5B678161D3728C8A28753027 /* About.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = About.swift; sourceTree = "<group>"; };
+		7342BACE36E649F6A5255DAD /* Keyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keyboard.swift; sourceTree = "<group>"; };
+		79065CE80CD4EEBCAB609E92 /* Studio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Studio.swift; sourceTree = "<group>"; };
+		7F3313E05B40124BDF37ECD4 /* Audio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Audio.swift; sourceTree = "<group>"; };
+		AC2920D422F39FF0EE4CF9B7 /* duoprobe.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = duoprobe.mp3; sourceTree = "<group>"; };
+		CED7DBBEF963A6002D6AB284 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		D32855B9DE5792A43B9FE537 /* Transcriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Transcriber.swift; sourceTree = "<group>"; };
+		D42AC1D7FC855E42C41C0CA3 /* Take.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Take.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		3CD9F29A1AAF4599E862E6B0 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				5B678161D3728C8A28753027 /* About.swift */,
+				CED7DBBEF963A6002D6AB284 /* Assets.xcassets */,
+				7F3313E05B40124BDF37ECD4 /* Audio.swift */,
+				AC2920D422F39FF0EE4CF9B7 /* duoprobe.mp3 */,
+				7342BACE36E649F6A5255DAD /* Keyboard.swift */,
+				4B6C96A8482DB3F6C5405E08 /* LibraryViews.swift */,
+				3AE722A285EF46D07DD72273 /* Music.swift */,
+				1C10E82242A563380B82A050 /* PianoApp.swift */,
+				53CF1A0249ECD999388D7C0E /* PrivacyInfo.xcprivacy */,
+				09282DC0CF900ADA5C6CFD2F /* Probe.swift */,
+				79065CE80CD4EEBCAB609E92 /* Studio.swift */,
+				D42AC1D7FC855E42C41C0CA3 /* Take.swift */,
+				D32855B9DE5792A43B9FE537 /* Transcriber.swift */,
+				0DB122BF93BD17DFCD37AB8D /* TranscriptionView.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		4F9B572CE755B53B6787F33B /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5A84F3D700B044A42D2CCCDA /* Piduono.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		BDEFE432583266A498462498 = {
+			isa = PBXGroup;
+			children = (
+				1BA5C737A1E418A59213EA03 /* LICENSE */,
+				3CD9F29A1AAF4599E862E6B0 /* App */,
+				4F9B572CE755B53B6787F33B /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		E0E3AF3E8E5F201F896C4F63 /* Piduono */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9115C2A219F5E37B4DA9F071 /* Build configuration list for PBXNativeTarget "Piduono" */;
+			buildPhases = (
+				AB8C5994172DD6A4F4384065 /* Sources */,
+				1D5820615A3D17616AE1E386 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Piduono;
+			packageProductDependencies = (
+			);
+			productName = Piduono;
+			productReference = 5A84F3D700B044A42D2CCCDA /* Piduono.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		8F5345D2782CAA702660B241 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					E0E3AF3E8E5F201F896C4F63 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = D30559232F56CC53A6385DA5 /* Build configuration list for PBXProject "Piduono" */;
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				"zh-Hans",
+			);
+			mainGroup = BDEFE432583266A498462498;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 4F9B572CE755B53B6787F33B /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E0E3AF3E8E5F201F896C4F63 /* Piduono */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		1D5820615A3D17616AE1E386 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F2587D8ECAFE73597207199D /* Assets.xcassets in Resources */,
+				285F44E30F1C3BCD8B90468B /* LICENSE in Resources */,
+				52DEB4DAB59EECB2AB7DED9C /* PrivacyInfo.xcprivacy in Resources */,
+				B610BC0DF56DC39F52BE0C46 /* duoprobe.mp3 in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		AB8C5994172DD6A4F4384065 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				12FD384F2AA67D523C7D95D5 /* About.swift in Sources */,
+				2E8167E8D02CBF2E9D0DB6E8 /* Audio.swift in Sources */,
+				AE059A45F98A323CAC29616A /* Keyboard.swift in Sources */,
+				794D06CA46FA500A57ED832A /* LibraryViews.swift in Sources */,
+				1D46D3B74E68FBC8F4EA738F /* Music.swift in Sources */,
+				052BD21AA013639BFA4C22FD /* PianoApp.swift in Sources */,
+				28C103E182D5045FF745E40B /* Probe.swift in Sources */,
+				B11D81AD1A75E77738424313 /* Studio.swift in Sources */,
+				5F86054D0AA7F7F791E80C15 /* Take.swift in Sources */,
+				CDABC0D3E69354D76F8C7D79 /* Transcriber.swift in Sources */,
+				1CD11105B48CCB0592AC7E5C /* TranscriptionView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		68A77F1142B84377CCAEC54D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		9D397D8DECADC72E55F27204 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E78E08FBE93AACCFEAB6DBD9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 4;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Piduono;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hankdab.piduono;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		E95E808A8334A9D8D73298EA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 4;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Piduono;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hankdab.piduono;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		9115C2A219F5E37B4DA9F071 /* Build configuration list for PBXNativeTarget "Piduono" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9D397D8DECADC72E55F27204 /* Debug */,
+				68A77F1142B84377CCAEC54D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D30559232F56CC53A6385DA5 /* Build configuration list for PBXProject "Piduono" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E95E808A8334A9D8D73298EA /* Debug */,
+				E78E08FBE93AACCFEAB6DBD9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 8F5345D2782CAA702660B241 /* Project object */;
+}

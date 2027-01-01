@@ -1,0 +1,43 @@
+name: Piduono
+options:
+  deploymentTarget:
+    iOS: '17.0'
+  developmentLanguage: zh-Hans
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    CODE_SIGN_STYLE: Automatic
+    GENERATE_INFOPLIST_FILE: YES
+    PRODUCT_BUNDLE_IDENTIFIER: com.hankdab.piduono
+    INFOPLIST_KEY_CFBundleDisplayName: Piduono
+    INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
+    INFOPLIST_KEY_UILaunchScreen_Generation: YES
+    INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+    INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+    INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+    INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+    TARGETED_DEVICE_FAMILY: '1,2'
+    MARKETING_VERSION: '1.0'
+    CURRENT_PROJECT_VERSION: '4'
+    SWIFT_EMIT_LOC_STRINGS: NO
+targets:
+  Piduono:
+    type: application
+    platform: iOS
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    sources:
+      - App
+      - path: LICENSE
+        buildPhase: resources
+schemes:
+  Piduono:
+    build:
+      targets:
+        Piduono: all
+    run:
+      config: Debug
+    archive:
+      config: Release
