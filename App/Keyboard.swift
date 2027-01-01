@@ -104,10 +104,11 @@ private final class TouchSurface: UIView {
 }
 private struct Surface: UIViewRepresentable {
   let studio: Studio
+  let visibleKeys: [Int]
   func makeUIView(context: Context) -> TouchSurface { TouchSurface() }
   func updateUIView(_ v: TouchSurface, context: Context) {
-    if v.keys != studio.keysVisible {
-      v.keys = studio.keysVisible
+    if v.keys != visibleKeys {
+      v.keys = visibleKeys
       v.setNeedsLayout()
     }
     v.press = studio.down
@@ -126,7 +127,7 @@ struct PianoKeys: View {
           tile(k, r).frame(width: r.width, height: r.height).position(x: r.midX, y: r.midY)
             .accessibilityHidden(true)
         }
-        Surface(studio: s)
+        Surface(studio: s, visibleKeys: layout.whites)
       }
     }.accessibilityElement(children: .contain)
   }
@@ -192,88 +193,116 @@ struct NumberedScore: View {
   @ObservedObject var s: Studio
   var body: some View {
     GeometryReader { geo in
-      let ns = s.passage
-      let notes = ns.filter {
-        s.song.bar($0) == Int(max(s.offset, s.beat) / Double(s.song.beatsPerBar))
-      }
-      let dense = notes.count > 7
-      let lines = geo.size.height < 112 ? 1 : 2
-      let cols = dense || geo.size.width < 330 ? 1 : 2
-      let current = s.target.map(s.song.bar) ?? s.beginBar
-      let base = max(s.beginBar, (current / (cols * lines)) * cols * lines)
-      VStack(spacing: 4) {
-        ForEach(0..<lines, id: \.self) { line in
-          HStack(spacing: 0) {
-            ForEach(0..<cols, id: \.self) { col in
-              let bar = base + line * cols + col
-              if bar <= s.lastBar {
-                measure(bar, ns).frame(maxWidth: .infinity, maxHeight: .infinity)
-              } else {
-                Color.clear
-              }
-            }
+      let song = s.song
+      let lines = geo.size.height >= 122 ? 2 : 1
+      let capacity = max(4, Int((geo.size.width - 32) / 26))
+      let followingClock = s.demo || (s.mode == .beat && (s.active || s.paused))
+      let target = s.target
+      let requested = followingClock ? s.beat : (target?.beat ?? s.offset)
+      // A slow-practice hold may cross a bar. Do not advance to the next
+      // attack until the player actually lifts their finger.
+      let heldBeat = min(s.beat, (target?.beat ?? 0) + (target?.length ?? 0) - 1e-6)
+      let cursor = min(s.endBeat - 1e-6, max(s.offset, s.waitHeld ? heldBeat : requested))
+      let rows = song.scoreRows(
+        at: cursor, bars: s.beginBar...s.lastBar, capacity: capacity, lines: lines)
+      let current = rows.first?.flatMap(\.cells).last { $0.beat <= cursor }
+      let next = song.lowerBound(forBeat: cursor + 1e-7)
+      ScoreStaff(rows: rows, current: current, next: next, lines: lines).equatable()
+    }
+  }
+}
+
+/// The display changes only at a note, rest or continuation boundary. Canvas
+/// keeps the number of SwiftUI views independent of the length of the song.
+private struct ScoreStaff: View, Equatable {
+  let rows: [[ScoreMeasure]]
+  let current: ScoreCell?
+  let next: Int
+  let lines: Int
+
+  var body: some View {
+    Canvas { context, size in
+      let height = size.height / CGFloat(lines)
+      guard height >= 12, size.width >= 48 else { return }
+      for (i, row) in rows.enumerated() {
+        let y = (CGFloat(i) + 0.5) * height
+        let total = row.reduce(0) { $0 + $1.cells.count }
+        let gutter = min(32, size.width * 0.1)
+        let spacing = (size.width - gutter * CGFloat(row.count) - 4) / CGFloat(max(1, total))
+        var x: CGFloat = 2
+        for measure in row {
+          let number = String(measure.bar + 1)
+          let label = Text(number).font(.system(size: min(11, gutter / CGFloat(number.count))))
+            .foregroundColor(.fog)
+          context.draw(label, at: CGPoint(x: x + gutter / 2, y: y))
+          x += gutter
+          let rule = CGRect(x: x, y: y - height * 0.23, width: 1, height: height * 0.46)
+          if !measure.fromPrevious { context.fill(Path(rule), with: .color(.fog.opacity(0.45))) }
+          for cell in measure.cells {
+            draw(cell, x: x + spacing / 2, y: y, width: spacing, height: height, in: &context)
+            x += spacing
+          }
+          if !measure.toNext {
+            context.fill(
+              Path(rule.offsetBy(dx: x - rule.minX, dy: 0)), with: .color(.fog.opacity(0.45)))
           }
         }
       }
     }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(accessibleScore)
   }
-  func measure(_ bar: Int, _ ns: [Note]) -> some View {
-    let song = s.song
-    let indexes = ns.indices.filter { song.bar(ns[$0]) == bar }
-    let beats = Double(song.beatsPerBar)
-    return GeometryReader { g in
-      let unit = (g.size.width - 18) / beats
-      let h = g.size.height
-      let sz = max(11, min(29, min(h * 0.40, unit * (indexes.count > 8 ? 0.31 : 0.57))))
-      ZStack(alignment: .leading) {
-        HStack {
-          Rectangle().fill(Color.fog.opacity(0.38)).frame(width: 1.3)
-          Spacer()
-          Rectangle().fill(Color.fog.opacity(0.38)).frame(width: 1.3)
-        }.frame(height: h * 0.51)
-        ForEach(indexes, id: \.self) { i in
-          let n = ns[i]
-          let num = song.numeral(n)
-          let b = n.beat - Double(bar) * beats
-          let cx = 9 + (b + min(1, n.length) / 2) * unit
-          let current = i == s.index
-          let soon = i == s.index + 1
-          let span = min(sz * 1.24, max(10, unit * n.length - 2))
-          ZStack {
-            if current { RoundedRectangle(cornerRadius: 6).fill(Color.jade) }
-            if soon || n.uncertain {
-              RoundedRectangle(cornerRadius: 5).stroke(
-                soon ? Color.honey : .orange,
-                style: StrokeStyle(lineWidth: 1.35, dash: n.uncertain ? [2, 2] : []))
-            }
-            Text(num.0).font(.system(size: sz, weight: .semibold, design: .rounded)).lineLimit(1)
-              .minimumScaleFactor(0.42)
-              .foregroundStyle(
-                current ? Color.sea : soon ? Color.honey : i < s.index ? Color.fog : .white)
-            if num.1 != 0 {
-              ForEach(0..<min(2, abs(num.1)), id: \.self) { j in
-                Circle().fill(.white).frame(width: 3, height: 3).offset(
-                  y: num.1 > 0 ? -sz * 0.83 - 4 * CGFloat(j) : sz * 0.83 + 7 + 4 * CGFloat(j))
-              }
-            }
-            if n.length < 0.99 {
-              Rectangle().fill(.white).frame(width: span, height: 1.25).offset(y: sz * 0.76)
-            }
-            if n.length < 0.49 {
-              Rectangle().fill(.white).frame(width: span, height: 1.25).offset(y: sz * 0.76 + 3)
-            }
-          }.frame(width: span, height: sz * 1.29).position(x: cx, y: h * 0.48)
-          ForEach(1..<max(1, Int(n.length)), id: \.self) { j in
-            if b + Double(j) < beats {
-              Capsule().fill(Color.fog).frame(width: sz * 0.7, height: 1.8).position(
-                x: cx + CGFloat(j) * unit, y: h * 0.48)
-            }
-          }
-        }
-        if indexes.isEmpty {
-          Text("0  −  −  −").foregroundStyle(Color.fog).frame(maxWidth: .infinity)
-        }
-      }.frame(width: g.size.width, height: h)
+
+  private var accessibleScore: String {
+    rows.flatMap { $0 }.map { measure in
+      let names = measure.cells.map { c in
+        let text = c.index == nil ? "休止" : c.glyph == "−" ? "延音" : c.glyph
+        let octave = c.octave == 0 ? "" : (c.octave > 0 ? "高" : "低") + String(abs(c.octave)) + "组"
+        return (c == current ? "当前" : "") + (c.uncertain && c.glyph != "−" ? "存疑" : "") + octave + text
+      }
+      return "第 \(measure.bar + 1) 小节，" + names.joined(separator: "，")
+    }.joined(separator: "。")
+  }
+
+  private func draw(
+    _ cell: ScoreCell, x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat,
+    in ctx: inout GraphicsContext
+  ) {
+    let active = cell == current
+    let upcoming = cell.index == next && cell.glyph != "−"
+    let past = cell.beat < (current?.beat ?? 0)
+    let ink: Color = active ? .sea : upcoming ? .honey : past || cell.index == nil ? .fog : .white
+    let size = min(30, height * 0.36, width * (cell.glyph.count > 1 ? 0.59 : 0.76))
+    let w = min(width - 3, size * 1.55)
+    let box = CGRect(x: x - w / 2, y: y - size * 0.64, width: w, height: size * 1.28)
+    let shape = Path(roundedRect: box, cornerRadius: min(6, size * 0.27))
+    if active { ctx.fill(shape, with: .color(.jade)) }
+    if upcoming { ctx.stroke(shape, with: .color(.honey), lineWidth: 1.5) }
+    if cell.uncertain && cell.glyph != "−" {
+      let mark = Text("?").font(.system(size: max(8, size * 0.48), weight: .bold))
+        .foregroundColor(.orange)
+      ctx.draw(mark, at: CGPoint(x: x + w * 0.35, y: y - size * 0.94))
+    }
+    let label = Text(cell.glyph).font(.system(size: size, weight: .semibold, design: .rounded))
+      .foregroundColor(ink)
+    ctx.draw(label, at: CGPoint(x: x, y: y))
+    let strokes = cell.length < 0.49 ? 2 : cell.length < 0.99 ? 1 : 0
+    for i in 0..<strokes {
+      let line = CGRect(
+        x: x - w * 0.38, y: y + size * (0.72 + 0.15 * CGFloat(i)),
+        width: w * 0.76, height: 1.3)
+      ctx.fill(Path(line), with: .color(.white))
+    }
+    let dot = max(1.8, size * 0.125)
+    func point(_ cx: CGFloat, _ cy: CGFloat, _ color: Color) {
+      let rect = CGRect(x: cx - dot / 2, y: cy - dot / 2, width: dot, height: dot)
+      ctx.fill(Path(ellipseIn: rect), with: .color(color))
+    }
+    if abs(cell.length - 0.75) < 1e-6 { point(x + w * 0.39, y, ink) }
+    for j in 0..<min(2, abs(cell.octave)) {
+      let distance = size * (0.82 + 0.18 * CGFloat(j))
+      point(
+        x, cell.octave > 0 ? y - distance : y + distance + size * 0.15 * CGFloat(strokes), .white)
     }
   }
 }

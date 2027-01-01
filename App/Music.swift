@@ -22,14 +22,53 @@ struct Note: Codable, Equatable {
   var uncertain = false
   var source: Double? = nil
 }
+
+/// Derive the register once per edit. Preserve the original array in saved songs.
+@propertyWrapper
+struct MelodyNotes: Codable {
+  var wrappedValue: [Note] {
+    didSet { median = Self.middle(wrappedValue) }
+  }
+  private(set) var median: Int
+  private static func middle(_ notes: [Note]) -> Int {
+    guard !notes.isEmpty else { return 64 }
+    // The MIDI pitch range is small even when a recording is several hours long.
+    var histogram = [Int](repeating: 0, count: 128)
+    for note in notes {
+      guard histogram.indices.contains(note.key) else {
+        return notes.map(\.key).sorted()[notes.count / 2]
+      }
+      histogram[note.key] += 1
+    }
+    var remaining = notes.count / 2
+    for pitch in histogram.indices {
+      remaining -= histogram[pitch]
+      if remaining < 0 { return pitch }
+    }
+    return 64
+  }
+  init(wrappedValue: [Note]) {
+    self.wrappedValue = wrappedValue
+    median = Self.middle(wrappedValue)
+  }
+  init(from decoder: Decoder) throws {
+    self.init(wrappedValue: try [Note](from: decoder))
+  }
+  func encode(to encoder: Encoder) throws { try wrappedValue.encode(to: encoder) }
+}
+
 struct Song: Codable, Identifiable {
   var id = UUID()
   var title: String
   var tonic: Int
   var bpm: Double
-  var notes: [Note]
+  @MelodyNotes var notes: [Note]
   var beatsPerBar = 4
   var shift = 0
+  var beginnerArrangement: Bool? = nil
+  // Absolute time in the imported audio for beat zero. No recording is stored.
+  var sourceBeatZero: Double? = nil
+  var isEasy: Bool { beginnerArrangement ?? title.hasSuffix(" · 入门") }
   var bars: Int {
     max(1, Int(ceil((notes.last.map { $0.beat + $0.length } ?? 0) / Double(beatsPerBar) - 0.00001)))
   }
@@ -37,8 +76,17 @@ struct Song: Codable, Identifiable {
   var label: String { "1 = " + pitchNames[tonic] }
   var base: Int {
     // Put unmarked do near the register of the melody.
-    let median = notes.map(\.key).sorted().dropFirst(notes.count / 2).first ?? 64
-    return Int((Double(median - 5 - tonic) / 12).rounded()) * 12 + tonic
+    Int((Double(_notes.median - 5 - tonic) / 12).rounded()) * 12 + tonic
+  }
+  /// Imported melodies and exercises are stored in onset order.
+  func lowerBound(forBeat beat: Double) -> Int {
+    var lo = 0
+    var hi = notes.count
+    while lo < hi {
+      let mid = lo + (hi - lo) / 2
+      if notes[mid].beat < beat { lo = mid + 1 } else { hi = mid }
+    }
+    return lo
   }
   func numeral(_ n: Note) -> (String, Int) {
     let d = n.key - base
@@ -52,7 +100,12 @@ struct Song: Codable, Identifiable {
     copy.shift = tonic > 6 ? 12 - tonic : -tonic
     copy.tonic = 0
     copy.title += " · 白键优先"
-    for i in copy.notes.indices { copy.notes[i].key += copy.shift }
+    let shift = copy.shift
+    copy.notes = notes.map { note in
+      var moved = note
+      moved.key += shift
+      return moved
+    }
     return copy
   }
   static func melody(_ title: String, _ tonic: Int, _ bpm: Double, _ bars: [[Int]]) -> Song {
@@ -89,6 +142,101 @@ struct Song: Codable, Identifiable {
       "月光踏步", 0, 64,
       [[60, 62, 64, 65, 67, 65, 64, 62], [60, 67], [69, 67, 65, 64, 62, 64, 62, 60], [60]]),
   ]
+}
+
+/// Display-only fragments. An attack keeps its absolute song index across all
+/// its continuation marks. Rests have no index and never count as extra notes.
+struct ScoreCell: Equatable {
+  let beat: Double
+  let length: Double
+  let index: Int?
+  let glyph: String
+  let octave: Int
+  let uncertain: Bool
+}
+
+struct ScoreMeasure: Equatable {
+  let bar: Int
+  let cells: [ScoreCell]
+  let fromPrevious: Bool
+  let toNext: Bool
+}
+
+extension Song {
+  /// A single voice can have at most one note carried from a previous bar.
+  /// Read one predecessor plus local attacks, never the entire passage.
+  func scoreCells(in bar: Int) -> [ScoreCell] {
+    let start = Double(bar * beatsPerBar)
+    let end = start + Double(beatsPerBar)
+    let first = lowerBound(forBeat: start)
+    var cursor = start
+    var result = [ScoreCell]()
+    func fill(until limit: Double, index: Int?) {
+      while cursor + 1e-7 < limit {
+        let length = min(1, limit - cursor)
+        let note = index.map { notes[$0] }
+        let (text, octave): (String, Int)
+        if let note, abs(note.beat - cursor) < 1e-7 {
+          (text, octave) = numeral(note)
+        } else {
+          (text, octave) = (index == nil ? "0" : "−", 0)
+        }
+        result.append(
+          ScoreCell(
+            beat: cursor, length: length, index: index, glyph: text, octave: octave,
+            uncertain: note?.uncertain ?? false))
+        cursor += length
+      }
+    }
+    var i = max(0, first - 1)
+    while i < notes.count && notes[i].beat < end {
+      let note = notes[i]
+      fill(until: note.beat, index: nil)
+      let boundary = i + 1 < notes.count ? min(end, notes[i + 1].beat) : end
+      fill(until: min(boundary, note.beat + note.length), index: i)
+      i += 1
+    }
+    fill(until: end, index: nil)
+    return result
+  }
+
+  /// Pair sparse bars. Split a dense bar evenly instead of reducing its glyphs
+  /// to fit. Keep fixed breakpoints as playback advances into the next line.
+  func scoreRows(at beat: Double, bars range: ClosedRange<Int>, capacity: Int, lines: Int)
+    -> [[ScoreMeasure]]
+  {
+    let capacity = max(1, capacity)
+    let current = min(range.upperBound, max(range.lowerBound, Int(beat / Double(beatsPerBar))))
+    let first = current - (current - range.lowerBound) % 2
+    var rows = [[ScoreMeasure]]()
+    func appendPair(_ bar: Int) {
+      guard range.contains(bar) else { return }
+      let pair = (bar...min(bar + 1, range.upperBound)).map { b in
+        ScoreMeasure(bar: b, cells: scoreCells(in: b), fromPrevious: false, toNext: false)
+      }
+      if pair.count == 2 && pair[0].cells.count + pair[1].cells.count + 1 <= capacity {
+        rows.append(pair)
+        return
+      }
+      for measure in pair {
+        let cells = measure.cells
+        let count = max(1, (cells.count + capacity - 1) / capacity)
+        for part in 0..<count {
+          let lo = part * cells.count / count
+          let hi = (part + 1) * cells.count / count
+          rows.append([
+            ScoreMeasure(
+              bar: measure.bar, cells: Array(cells[lo..<hi]),
+              fromPrevious: part > 0, toNext: part + 1 < count)
+          ])
+        }
+      }
+    }
+    appendPair(first)
+    let active = rows.lastIndex { ($0.first?.cells.first?.beat ?? .infinity) <= beat } ?? 0
+    if rows.count - active < lines { appendPair(first + 2) }
+    return Array(rows.dropFirst(active).prefix(max(1, lines)))
+  }
 }
 
 struct Strike {

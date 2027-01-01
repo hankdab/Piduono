@@ -14,21 +14,53 @@ struct PitchDraft {
   var bpm: Double
   var tonic: Int  // Pitch class of jianpu 1. For minor use the relative major.
   var method: String
+  var beatPhase: Double? = nil
 }
 
-/// Offline, single predominant pitch. Does not isolate a singer from a mixed recording.
+/// Both paths produce one melody, never a full polyphonic transcription.
 enum Transcriber {
   enum Problem: LocalizedError {
     case noAudio, noMelody
     var errorDescription: String? {
       switch self {
       case .noAudio: return "无法读取所选音频，请换用可播放的本地音乐文件。"
-      case .noMelody: return "没有找到稳定的单音旋律。请选一段独唱、哼唱或单音独奏。"
+      case .noMelody: return "没有找到稳定的旋律。请试试人声更清楚的片段，或切换识别方式。"
       }
     }
   }
 
-  static func analyze(url: URL, start: Double, duration: Double) throws -> PitchDraft {
+  enum Source: String, CaseIterable, Sendable {
+    case mix = "歌曲 · 有伴奏"
+    case solo = "清唱 · 单音"
+  }
+
+  /// Some compressed files report packet padding as playable duration. The
+  /// decoder returns a short block, then eofErr rather than zero frames.
+  /// Only accept EOF close to the physical end, never a midstream failure.
+  static func readPCM(
+    _ file: AVAudioFile, into buffer: AVAudioPCMBuffer, count: Int, offset: Int
+  ) throws {
+    buffer.frameLength = 0
+    do {
+      try file.read(into: buffer, frameCount: AVAudioFrameCount(count))
+    } catch let error as NSError where isEndPadding(
+      error, offset: offset, length: file.length, rate: file.processingFormat.sampleRate)
+    {
+      buffer.frameLength = 0
+    }
+  }
+
+  static func isEndPadding(_ error: NSError, offset: Int, length: Int64, rate: Double) -> Bool {
+    let remaining = length - Int64(offset)
+    return error.domain == NSOSStatusErrorDomain && error.code == -39 && offset > 0
+      && remaining >= 0 && Double(remaining) <= min(4096, rate * 0.1)
+  }
+
+  static func analyze(
+    url: URL, start: Double, duration: Double, sourceType: Source = .solo,
+    progress: (@Sendable (Double) -> Void)? = nil
+  ) throws -> PitchDraft {
+    try Task.checkCancellation()
     guard start.isFinite, start >= 0, duration.isFinite, duration > 0 else { throw Problem.noAudio }
     let access = url.startAccessingSecurityScopedResource()
     defer { if access { url.stopAccessingSecurityScopedResource() } }
@@ -40,9 +72,20 @@ enum Transcriber {
       source.length > 0, start < Double(source.length) / rate
     else { throw Problem.noAudio }
     var skip = Int(start * rate)
+    let selectionStart = skip
     let wanted = min(Double(source.length) - Double(skip), (duration * rate).rounded(.up))
     guard wanted > 0, wanted < Double(Int.max) else { throw Problem.noAudio }
     var unread = Int(wanted)
+    let framesToDecode = Double(skip) + wanted
+    var reported = -1
+    func report(_ fraction: Double) {
+      let percent = Int(fraction * 100)
+      if percent > reported {
+        progress?(fraction)
+        reported = percent
+      }
+    }
+    report(0)
     // Decimate to roughly 11-16 kHz while reading only the selected range. Keeping only
     // pitch observations across blocks also bounds memory on a long recording.
     let step = max(1, Int(rate / 11025))
@@ -60,59 +103,169 @@ enum Transcriber {
       try source.read(into: chunk, frameCount: AVAudioFrameCount(min(batch, skip)))
       guard chunk.frameLength > 0 else { throw Problem.noAudio }
       skip -= Int(chunk.frameLength)
+      report(0.90 * (1 - Double(unread + skip) / framesToDecode))
     }
     let filter = lowPass(factor: step)
     var mono = [Float]()
     var signal = [Float]()
     var frames = [Observation]()
+    var beatDetector = MelodyTempo.Detector()
     let tracker = Detector(rate: hz)
+    let melody = sourceType == .mix ? MelodyTracker(rate: hz) : nil
+    let size = melody?.size ?? tracker.size
+    let stereo = melody != nil && format.channelCount == 2
+    var side = [Float]()
+    var sideSignal = [Float]()
     let stride = max(1, Int((hz * 0.010).rounded()))
     let dt = Double(stride) / hz
-    let half = tracker.size / 2
+    let half = size / 2
     signal = [Float](repeating: 0, count: half)
+    if stereo { sideSignal = signal }
     var totalRead = 0
+    func appendFiltered(_ raw: inout [Float], to samples: inout [Float]) {
+      if unread == 0 { raw.append(contentsOf: repeatElement(0, count: filter.count - 1)) }
+      if raw.count >= filter.count {
+        let count = (raw.count - filter.count) / step + 1
+        var reduced = [Float](repeating: 0, count: count)
+        vDSP_desamp(raw, step, filter, &reduced, vDSP_Length(count), vDSP_Length(filter.count))
+        samples.append(contentsOf: reduced)
+        raw.removeFirst(min(raw.count, count * step))
+      }
+      if unread == 0 { samples.append(contentsOf: repeatElement(0, count: half)) }
+    }
     while unread > 0 {
       try Task.checkCancellation()
-      try source.read(into: chunk, frameCount: AVAudioFrameCount(min(unread, batch)))
+      try readPCM(source, into: chunk, count: min(unread, batch), offset: selectionStart + totalRead)
       let n = Int(chunk.frameLength)
-      guard n > 0, let input = chunk.floatChannelData else { break }
-      unread -= n
-      totalRead += n
-      let offset = mono.count
-      mono.append(contentsOf: UnsafeBufferPointer(start: input[0], count: n))
-      mono.withUnsafeMutableBufferPointer { buf in
-        let p = buf.baseAddress! + offset
-        for channel in 1..<Int(format.channelCount) {
-          vDSP_vadd(input[channel], 1, p, 1, p, 1, vDSP_Length(n))
+      if n == 0 {
+        guard totalRead > 0 else { throw Problem.noAudio }
+        unread = 0
+        appendFiltered(&mono, to: &signal)
+        if stereo { appendFiltered(&side, to: &sideSignal) }
+      } else {
+        guard let input = chunk.floatChannelData else { throw Problem.noAudio }
+        unread -= n
+        totalRead += n
+        let offset = mono.count
+        mono.append(contentsOf: UnsafeBufferPointer(start: input[0], count: n))
+        mono.withUnsafeMutableBufferPointer { buf in
+          let p = buf.baseAddress! + offset
+          for channel in 1..<Int(format.channelCount) {
+            vDSP_vadd(input[channel], 1, p, 1, p, 1, vDSP_Length(n))
+          }
+          var scale = 1 / Float(format.channelCount)
+          vDSP_vsmul(p, 1, &scale, p, 1, vDSP_Length(n))
         }
-        var scale = 1 / Float(format.channelCount)
-        vDSP_vsmul(p, 1, &scale, p, 1, vDSP_Length(n))
+        appendFiltered(&mono, to: &signal)
+        if stereo {
+          // Match the decimator delay in the centre (L+R)/2 and side (L-R)/2 channels.
+          let base = side.count
+          side.append(contentsOf: repeatElement(0, count: n))
+          side.withUnsafeMutableBufferPointer { out in
+            let destination = out.baseAddress! + base
+            vDSP_vsub(input[1], 1, input[0], 1, destination, 1, vDSP_Length(n))
+            var factor: Float = 0.5
+            vDSP_vsmul(destination, 1, &factor, destination, 1, vDSP_Length(n))
+          }
+          appendFiltered(&side, to: &sideSignal)
+        }
       }
-      if unread == 0 { mono.append(contentsOf: repeatElement(0, count: filter.count - 1)) }
-      if mono.count >= filter.count {
-        let count = (mono.count - filter.count) / step + 1
-        var reduced = [Float](repeating: 0, count: count)
-        vDSP_desamp(mono, step, filter, &reduced, vDSP_Length(count), vDSP_Length(filter.count))
-        signal.append(contentsOf: reduced)
-        mono.removeFirst(min(mono.count, count * step))
-      }
-      if unread == 0 { signal.append(contentsOf: repeatElement(0, count: half)) }
       var cursor = 0
       signal.withUnsafeBufferPointer { buf in
-        while cursor + tracker.size <= buf.count {
-          frames.append(tracker.measure(buf.baseAddress! + cursor))
-          cursor += stride
+        sideSignal.withUnsafeBufferPointer { difference in
+          while cursor + size <= buf.count {
+            let mid = buf.baseAddress! + cursor
+            if let melody {
+              let lateral = stereo ? difference.baseAddress! + cursor : nil
+              frames.append(melody.measure(mid, side: lateral))
+              beatDetector.append(mid, size: size)
+            } else {
+              frames.append(tracker.measure(mid))
+            }
+            cursor += stride
+          }
         }
       }
       signal.removeFirst(cursor)
+      if stereo { sideSignal.removeFirst(cursor) }
+      report(0.90 * (1 - Double(unread) / framesToDecode))
     }
+    try Task.checkCancellation()
+    if let melody {
+      guard !frames.isEmpty else { throw Problem.noMelody }
+      frames = melody.finish(frames, dt: dt)
+      try Task.checkCancellation()
+    }
+    report(0.95)
     let span = min(duration, Double(totalRead) / rate)
-    let notes = segment(frames, dt: dt, duration: span)
+    let raw = segment(frames, dt: dt, duration: span)
+    let notes = melody == nil ? raw : cleanLead(raw)
+    try Task.checkCancellation()
     guard !notes.isEmpty else { throw Problem.noMelody }
-    let bpm = estimateTempo(notes)
-    var method = "本机单音检测 YIN · 合成数据训练的置信度模型"
-    if notes.count < 3 { method += " · 音符过少，暂用 100 BPM" }
-    return PitchDraft(notes: notes, bpm: bpm, tonic: relativeMajor(notes), method: method)
+    let grid = melody == nil ? nil : beatDetector.grid(dt: dt)
+    try Task.checkCancellation()
+    let bpm = grid?.bpm ?? MelodyTempo.estimate(notes)
+    var method = melody == nil ? "单音检测" : (stereo ? "立体声主旋律估计" : "单声道主旋律估计")
+    report(1)
+    if grid == nil && notes.count < 3 { method += " · 音符过少，暂用 100 BPM" }
+    return PitchDraft(notes: notes, bpm: bpm, tonic: relativeMajor(notes), method: method,
+                      beatPhase: grid?.phase)
+  }
+
+  // Rejoin a sustained note across a brief masked region, not across separate attacks.
+  private static func cleanLead(_ raw: [HeardNote]) -> [HeardNote] {
+    var result = [HeardNote]()
+    for (i, n) in raw.enumerated() {
+      // Suppress an isolated weak low-frequency attack surrounded by a much
+      // higher phrase. Do not change a sustained bass melody or a confident leap.
+      if raw.count >= 6, n.confidence < 0.70, n.length < 0.32 {
+        let neighbours = raw[max(0, i - 4)..<min(raw.count, i + 5)].filter {
+          $0.start != n.start && abs($0.start - n.start) < 2.8
+        }.map(\.key).sorted()
+        if neighbours.count >= 3 && neighbours[0] - n.key >= 10
+          && neighbours[neighbours.count / 2] - n.key >= 14
+        {
+          continue
+        }
+      }
+      if n.length < 0.085 && n.confidence < 0.68 { continue }
+      // A weak fragment immediately before a stronger attack can be bleed
+      // or a transient lock to an overtone. Keep real repeated notes and
+      // octave leaps unless the adjoining phrase supports a single onset.
+      if let fragment = result.last, fragment.confidence < 0.70,
+        n.start - fragment.start - fragment.length < 0.045
+      {
+        if fragment.key == n.key, fragment.length < 0.17,
+          n.length > 2 * fragment.length, n.confidence > fragment.confidence + 0.15
+        {
+          result.removeLast()
+        } else if result.count >= 2, fragment.key == n.key + 12,
+          fragment.length < 0.31, n.length > 1.8 * fragment.length,
+          n.confidence > fragment.confidence
+        {
+          let previous = result[result.count - 2]
+          if abs(previous.key - n.key) <= 4, abs(previous.key - fragment.key) >= 9,
+            fragment.start - previous.start - previous.length < 0.12
+          {
+            var combined = n
+            combined.start = fragment.start
+            combined.length = n.start + n.length - fragment.start
+            result[result.count - 1] = combined
+            continue
+          }
+        }
+      }
+      if let last = result.last, last.key == n.key,
+        n.start - last.start - last.length < 0.075,
+        min(last.length, n.length) < 0.135
+      {
+        result[result.count - 1].length = n.start + n.length - last.start
+        result[result.count - 1].confidence = min(0.76, max(last.confidence, n.confidence))
+      } else {
+        result.append(n)
+      }
+    }
+    return result
   }
 
   private static func lowPass(factor: Int) -> [Float] {
@@ -134,6 +287,7 @@ enum Transcriber {
     var clarity = 0.0
     var competitor = 0.0
     var balance = 0.0
+    var leadConfidence: Double?
     var features: [Double] {
       [1, clarity, competitor, balance, abs(pitch - pitch.rounded())]
     }
@@ -144,6 +298,7 @@ enum Transcriber {
       0.21436846081764713, 0.07182419220916642,
     ]
     var confidence: Double {
+      if let leadConfidence { return leadConfidence }
       let value = zip(features, Self.weights).reduce(0.0) { $0 + $1.0 * $1.1 }
       return 1 / (1 + exp(-value))
     }
@@ -243,7 +398,11 @@ enum Transcriber {
         if b - a >= 8, b + 2 < n {
           let low = min(energy[b - 1], energy[b - 2])
           let before = energy[(b - 7)...(b - 3)].max() ?? 0
-          if low < before * 0.44 && energy[b] > low * 1.9 && energy[b + 1] > low * 2.1 {
+          let rebound = low < before * 0.44 && energy[b] > low * 1.9 && energy[b + 1] > low * 2.1
+          let freshAttack =
+            b - a >= 15 && b + 3 < n && energy[b] > low * 1.55
+            && energy[b + 1] > before * 1.95 && energy[b + 2] > before * 1.6
+          if rebound || freshAttack {
             break
           }
         }
@@ -262,35 +421,6 @@ enum Transcriber {
     return out
   }
 
-  /// Beat fit uses intervals, so pickup notes and leading silence need no special case.
-  private static func estimateTempo(_ notes: [HeardNote]) -> Double {
-    guard notes.count >= 3 else { return 100 }
-    let gaps = zip(notes.dropFirst(), notes).map { $0.start - $1.start }.filter {
-      $0 > 0.07 && $0 < 3
-    }
-    guard !gaps.isEmpty else { return 100 }
-    var bestScore = -Double.infinity
-    var chosen = 100.0
-    for bpm in 55...186 {
-      var score = 0.0
-      for gap in gaps {
-        let beats = gap * Double(bpm) / 60
-        let q = (beats * 4).rounded()
-        guard q >= 1 else { continue }
-        let weight = q == 4 ? 1.0 : q == 2 || q == 8 ? 0.94 : Int(q) % 2 == 0 ? 0.88 : 0.74
-        let error = (beats - q / 4) / max(0.045, beats * 0.065)
-        score += weight / (1 + error * error)
-      }
-      score /= Double(gaps.count)
-      score -= 0.032 * abs(log2(Double(bpm) / 105))
-      if score > bestScore {
-        bestScore = score
-        chosen = Double(bpm)
-      }
-    }
-    return chosen
-  }
-
   private static func relativeMajor(_ notes: [HeardNote]) -> Int {
     // Krumhansl-Kessler major and minor pitch-class profiles. The seventh and
     // third are not assumed to be present in a short pentatonic passage.
@@ -301,6 +431,11 @@ enum Transcriber {
     var bins = Array(repeating: 0.0, count: 12)
     for note in notes { bins[note.key % 12] += min(note.length, 1.5) * max(0.25, note.confidence) }
     if let last = notes.last { bins[last.key % 12] += min(0.45, last.length) }
+    // Where the melody supplies enough evidence, favour the spelling
+    // that accounts for its sustained pitch classes without accidentals.
+    // This changes only the notation, never the keyboard or output pitches.
+    let duration = bins.reduce(0, +)
+    let complete = bins.filter { $0 > 0.015 * duration }.count >= 6
     var highest = -Double.infinity
     var result = 0
     for (mode, profile) in profiles.enumerated() {
@@ -310,9 +445,15 @@ enum Transcriber {
       for root in 0..<12 {
         var fit = 0.0
         for i in 0..<12 { fit += centered[i] * bins[(root + i) % 12] / norm }
+        let major = (root + (mode == 0 ? 0 : 3)) % 12
+        if complete {
+          for offset in [1, 3, 6, 8, 10] {
+            fit -= 1.55 * bins[(major + offset) % 12]
+          }
+        }
         if fit > highest {
           highest = fit
-          result = (root + (mode == 0 ? 0 : 3)) % 12
+          result = major
         }
       }
     }

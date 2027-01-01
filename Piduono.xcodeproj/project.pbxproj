@@ -8,15 +8,21 @@
 
 /* Begin PBXBuildFile section */
 		052BD21AA013639BFA4C22FD /* PianoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C10E82242A563380B82A050 /* PianoApp.swift */; };
+		0A7354CD9983E53634007E26 /* MelodyEdit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61775A0389C8382DB228FE11 /* MelodyEdit.swift */; };
+		0ECC5C08B013D74E3A390BCB /* 伴奏练习.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = C52868DAFDE8F3DB663E3453 /* 伴奏练习.mp3 */; };
 		12FD384F2AA67D523C7D95D5 /* About.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B678161D3728C8A28753027 /* About.swift */; };
 		1CD11105B48CCB0592AC7E5C /* TranscriptionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DB122BF93BD17DFCD37AB8D /* TranscriptionView.swift */; };
 		1D46D3B74E68FBC8F4EA738F /* Music.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AE722A285EF46D07DD72273 /* Music.swift */; };
 		285F44E30F1C3BCD8B90468B /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = 1BA5C737A1E418A59213EA03 /* LICENSE */; };
 		28C103E182D5045FF745E40B /* Probe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09282DC0CF900ADA5C6CFD2F /* Probe.swift */; };
 		2E8167E8D02CBF2E9D0DB6E8 /* Audio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F3313E05B40124BDF37ECD4 /* Audio.swift */; };
+		3DB75A1E84FD11338B3D91F1 /* PracticeArrangement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 698DF23FF6E53761B254168C /* PracticeArrangement.swift */; };
 		52DEB4DAB59EECB2AB7DED9C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 53CF1A0249ECD999388D7C0E /* PrivacyInfo.xcprivacy */; };
 		5F86054D0AA7F7F791E80C15 /* Take.swift in Sources */ = {isa = PBXBuildFile; fileRef = D42AC1D7FC855E42C41C0CA3 /* Take.swift */; };
+		734808B997A701398D1B1C70 /* MelodyTempo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23B4609A3083419591C17E45 /* MelodyTempo.swift */; };
+		75A2BC57AEE54F662962E687 /* MelodyTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF014CF644B2222986113B19 /* MelodyTracker.swift */; };
 		794D06CA46FA500A57ED832A /* LibraryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B6C96A8482DB3F6C5405E08 /* LibraryViews.swift */; };
+		A0E528FECF9C6F469F004EB3 /* ClipOverview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A063931C9151899CB87C6744 /* ClipOverview.swift */; };
 		AE059A45F98A323CAC29616A /* Keyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7342BACE36E649F6A5255DAD /* Keyboard.swift */; };
 		B11D81AD1A75E77738424313 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79065CE80CD4EEBCAB609E92 /* Studio.swift */; };
 		B610BC0DF56DC39F52BE0C46 /* duoprobe.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = AC2920D422F39FF0EE4CF9B7 /* duoprobe.mp3 */; };
@@ -29,15 +35,21 @@
 		0DB122BF93BD17DFCD37AB8D /* TranscriptionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptionView.swift; sourceTree = "<group>"; };
 		1BA5C737A1E418A59213EA03 /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
 		1C10E82242A563380B82A050 /* PianoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PianoApp.swift; sourceTree = "<group>"; };
+		23B4609A3083419591C17E45 /* MelodyTempo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MelodyTempo.swift; sourceTree = "<group>"; };
 		3AE722A285EF46D07DD72273 /* Music.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Music.swift; sourceTree = "<group>"; };
 		4B6C96A8482DB3F6C5405E08 /* LibraryViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryViews.swift; sourceTree = "<group>"; };
 		53CF1A0249ECD999388D7C0E /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		5A84F3D700B044A42D2CCCDA /* Piduono.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Piduono.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5B678161D3728C8A28753027 /* About.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = About.swift; sourceTree = "<group>"; };
+		61775A0389C8382DB228FE11 /* MelodyEdit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MelodyEdit.swift; sourceTree = "<group>"; };
+		698DF23FF6E53761B254168C /* PracticeArrangement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeArrangement.swift; sourceTree = "<group>"; };
 		7342BACE36E649F6A5255DAD /* Keyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keyboard.swift; sourceTree = "<group>"; };
 		79065CE80CD4EEBCAB609E92 /* Studio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Studio.swift; sourceTree = "<group>"; };
 		7F3313E05B40124BDF37ECD4 /* Audio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Audio.swift; sourceTree = "<group>"; };
+		A063931C9151899CB87C6744 /* ClipOverview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipOverview.swift; sourceTree = "<group>"; };
 		AC2920D422F39FF0EE4CF9B7 /* duoprobe.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = duoprobe.mp3; sourceTree = "<group>"; };
+		BF014CF644B2222986113B19 /* MelodyTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MelodyTracker.swift; sourceTree = "<group>"; };
+		C52868DAFDE8F3DB663E3453 /* 伴奏练习.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "伴奏练习.mp3"; sourceTree = "<group>"; };
 		CED7DBBEF963A6002D6AB284 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D32855B9DE5792A43B9FE537 /* Transcriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Transcriber.swift; sourceTree = "<group>"; };
 		D42AC1D7FC855E42C41C0CA3 /* Take.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Take.swift; sourceTree = "<group>"; };
@@ -47,14 +59,20 @@
 		3CD9F29A1AAF4599E862E6B0 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				C52868DAFDE8F3DB663E3453 /* 伴奏练习.mp3 */,
 				5B678161D3728C8A28753027 /* About.swift */,
 				CED7DBBEF963A6002D6AB284 /* Assets.xcassets */,
 				7F3313E05B40124BDF37ECD4 /* Audio.swift */,
+				A063931C9151899CB87C6744 /* ClipOverview.swift */,
 				AC2920D422F39FF0EE4CF9B7 /* duoprobe.mp3 */,
 				7342BACE36E649F6A5255DAD /* Keyboard.swift */,
 				4B6C96A8482DB3F6C5405E08 /* LibraryViews.swift */,
+				61775A0389C8382DB228FE11 /* MelodyEdit.swift */,
+				23B4609A3083419591C17E45 /* MelodyTempo.swift */,
+				BF014CF644B2222986113B19 /* MelodyTracker.swift */,
 				3AE722A285EF46D07DD72273 /* Music.swift */,
 				1C10E82242A563380B82A050 /* PianoApp.swift */,
+				698DF23FF6E53761B254168C /* PracticeArrangement.swift */,
 				53CF1A0249ECD999388D7C0E /* PrivacyInfo.xcprivacy */,
 				09282DC0CF900ADA5C6CFD2F /* Probe.swift */,
 				79065CE80CD4EEBCAB609E92 /* Studio.swift */,
@@ -145,6 +163,7 @@
 				285F44E30F1C3BCD8B90468B /* LICENSE in Resources */,
 				52DEB4DAB59EECB2AB7DED9C /* PrivacyInfo.xcprivacy in Resources */,
 				B610BC0DF56DC39F52BE0C46 /* duoprobe.mp3 in Resources */,
+				0ECC5C08B013D74E3A390BCB /* 伴奏练习.mp3 in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -157,10 +176,15 @@
 			files = (
 				12FD384F2AA67D523C7D95D5 /* About.swift in Sources */,
 				2E8167E8D02CBF2E9D0DB6E8 /* Audio.swift in Sources */,
+				A0E528FECF9C6F469F004EB3 /* ClipOverview.swift in Sources */,
 				AE059A45F98A323CAC29616A /* Keyboard.swift in Sources */,
 				794D06CA46FA500A57ED832A /* LibraryViews.swift in Sources */,
+				0A7354CD9983E53634007E26 /* MelodyEdit.swift in Sources */,
+				734808B997A701398D1B1C70 /* MelodyTempo.swift in Sources */,
+				75A2BC57AEE54F662962E687 /* MelodyTracker.swift in Sources */,
 				1D46D3B74E68FBC8F4EA738F /* Music.swift in Sources */,
 				052BD21AA013639BFA4C22FD /* PianoApp.swift in Sources */,
+				3DB75A1E84FD11338B3D91F1 /* PracticeArrangement.swift in Sources */,
 				28C103E182D5045FF745E40B /* Probe.swift in Sources */,
 				B11D81AD1A75E77738424313 /* Studio.swift in Sources */,
 				5F86054D0AA7F7F791E80C15 /* Take.swift in Sources */,
@@ -235,7 +259,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 6;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -305,7 +329,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 6;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;

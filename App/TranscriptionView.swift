@@ -51,60 +51,68 @@ struct TranscriptionView: View {
   @ImportState private var title = ""
   @ImportState private var tonic = 0
   @ImportState private var bpm = 100.0
-  @ImportState private var notes: [HeardNote] = []
+  @ImportState private var editor = MelodyEdit()
   @ImportState private var method = ""
-  @ImportState private var selected = 0
   @ImportState private var proposal: Int?
-  @ImportState private var simplified = false
   @ImportState private var white = false
-  @ImportState private var reviewed = Set<Int>()
-  @ImportState private var downbeat = 0
-  @ImportState private var originals: [HeardNote] = []
-  private var uncertain: [Int] {
-    notes.indices.filter { !reviewed.contains($0) && notes[$0].confidence < 0.7 }
-  }
+  @ImportState private var meter = 4
+  @ImportState private var sourceType: Transcriber.Source = .mix
+  @ImportState private var density = PracticeDensity.easy
+  @ImportState private var flaggedCount = 0
+  @ImportState private var detailed: Song?
+  @ImportState private var practice: Song?
+  @ImportState private var peaks = [Float]()
+  @ImportState private var waveJob: Task<Void, Never>?
+  @ImportState private var playhead: Double?
+  @ImportState private var progress: Double?
+  @ImportState private var ticket = UUID()
+  @ImportState private var confirmReset = false
+  @ImportState private var editingNotes = false
+  @ImportState private var previewOrigin: Double?
+  @ImportState private var compareFrom = 0.0
+  @ImportState private var overlaying = false
+  @ImportState private var wholeComparison = false
+  private var comparisonLength: Double { wholeComparison ? end - start : 12 }
+  @ImportState private var hasExample = false
+  @ImportState private var slow = false
+  private var selected: Int { editor.selected }
+  private var note: HeardNote? { editor.focus }
+  private var uncertain: [Int] { editor.flagged }
 
   var body: some View {
     Form {
-      Section {
-        Button {
-          picking = true
-        } label: {
-          Label(clip == nil ? "从「文件」选择音频" : "更换音频", systemImage: "doc.badge.plus")
+      if let practice, let detailed {
+        summary(practice, detailed)
+        if !errorText.isEmpty { Text(errorText).foregroundStyle(Color.honey) }
+        correction
+        scoreSettings
+      } else {
+        importer
+        if busy {
+          Section {
+            if let progress {
+              ProgressView(value: progress) {
+                HStack {
+                  Text("正在识别旋律")
+                  Spacer()
+                  Text(progress, format: .percent.precision(.fractionLength(0))).monospacedDigit()
+                }
+              }
+            } else {
+              ProgressView("正在打开音频…")
+            }
+            Button("取消") { cancel() }
+          }
         }
-        .disabled(busy)
-        if let demo = Bundle.main.url(forResource: "duoprobe", withExtension: "mp3") {
-          Button {
-            load(demo, example: true)
-          } label: {
-            Label("试用内置音频 · 上下行音阶", systemImage: "music.note")
-          }.disabled(busy)
-        }
-        if let clip {
-          Text(clip.title == "duoprobe" ? "示例音频 · 合成音阶 MP3" : clip.title).lineLimit(2)
-          selectionControls
-        }
-      } header: {
-        Text("导入歌曲")
-      } footer: {
-        Text("支持可读取的 MP3、M4A、WAV、AAC。仅在本机检测单音旋律，建议选 8 至 16 小节独唱或哼唱。复杂伴奏可能干扰识别。")
-      }
-      if busy {
-        HStack {
-          ProgressView()
-          Text("正在读取音频…")
-          Spacer()
-          Button("取消") { cancel() }
-        }
-      }
-      if !errorText.isEmpty { Text(errorText).foregroundStyle(Color.honey) }
-      if !notes.isEmpty {
-        review
-        settings
+        if !errorText.isEmpty { Text(errorText).foregroundStyle(Color.honey) }
       }
     }
-    .navigationTitle("导入与校对")
+    .navigationTitle(practice == nil ? "导入与选段" : "试听练习谱")
     .tint(.jade)
+    .confirmationDialog("重新选段将放弃当前校对", isPresented: $confirmReset, titleVisibility: .visible) {
+      Button("放弃校对并返回", role: .destructive) { returnToAudio() }
+      Button("继续校对", role: .cancel) {}
+    }
     .fileImporter(
       isPresented: $picking,
       allowedContentTypes: [.mp3, .mpeg4Audio, .wav, UTType(filenameExtension: "aac") ?? .audio]
@@ -116,223 +124,331 @@ struct TranscriptionView: View {
       }
     }
     .onChange(of: scenePhase) { _, phase in if phase != .active { stop() } }
+    .onChange(of: density) { _, level in
+      rebuild()
+    }
+    .onChange(of: tonic) { _, _ in rebuild() }
+    .onChange(of: bpm) { _, _ in rebuild() }
+    .onChange(of: meter) { _, _ in rebuild() }
+    .onChange(of: white) { _, _ in rebuild() }
+    .onChange(of: s.previewing) { _, active in if !active { previewOrigin = nil } }
     .onDisappear {
       cancel()
+      waveJob?.cancel()
       player = nil
       clip = nil
     }
   }
 
-  @ViewBuilder private var selectionControls: some View {
-    Group {
-      LabeledContent("选段起点", value: clipClock(start))
-      Slider(
-        value: Binding(
-          get: { start },
-          set: { v in
-            let span = end - start
-            updateRange(v, min(duration, v + span))
-          }), in: 0...max(0.001, duration - 0.1)
-      )
-      .accessibilityLabel("选段起点")
-      LabeledContent(
-        "选段终点", value: clipClock(end) + "  ·  " + String(format: "%.1f 秒", end - start))
-      Slider(
-        value: Binding(get: { end }, set: { updateRange(start, $0) }),
-        in: min(start + 0.05, duration - 0.001)...duration
-      )
-      .accessibilityLabel("选段终点")
-      HStack {
-        Button(playing ? "停止试听" : "试听选段") { listen(start, end) }
-        Spacer()
-        Button("前 24 秒") { updateRange(0, min(24, duration)) }
-      }.buttonStyle(.borderless)
-      Button {
-        analyze()
-      } label: {
-        Label("识别这段旋律", systemImage: "waveform")
-          .frame(maxWidth: .infinity, minHeight: 36)
-      }
-      .buttonStyle(.borderedProminent).foregroundStyle(Color.sea)
-      .disabled(end - start < 0.1)
-    }.disabled(busy)
-  }
-
-  @ViewBuilder private var review: some View {
+  @ViewBuilder private var importer: some View {
     Section {
-      Text(method).font(.footnote).foregroundStyle(Color.fog)
-      HStack {
-        Text("共 \(notes.count) 个音")
-        Spacer()
-        Button(uncertain.isEmpty ? "已检查存疑音" : "下一个存疑音 · \(uncertain.count)") {
-          if let next = uncertain.first(where: { $0 > selected }) ?? uncertain.first {
-            select(next)
-          }
-        }.disabled(uncertain.isEmpty)
+      Button {
+        stop()
+        picking = true
+      } label: {
+        Label(clip == nil ? "从「文件」选择音频" : "更换音频", systemImage: "doc.badge.plus")
       }
-      ScrollViewReader { proxy in
-        ScrollView(.horizontal, showsIndicators: false) {
-          LazyHStack(spacing: 7) {
-            ForEach(notes.indices, id: \.self) { index in
-              Button {
-                select(index)
-              } label: {
-                noteCell(index)
-              }
-              .buttonStyle(.plain).id(index)
-            }
-          }.padding(.vertical, 4)
+      if clip == nil, let mix = Bundle.main.url(forResource: "伴奏练习", withExtension: "mp3") {
+        Button {
+          load(mix)
+        } label: {
+          Label("试用带伴奏旋律 · 20 秒", systemImage: "music.note.list")
         }
-        .onChange(of: selected) { _, i in proxy.scrollTo(i, anchor: .center) }
-        .onAppear { proxy.scrollTo(selected, anchor: .center) }
       }
-      if notes.indices.contains(selected) {
-        candidates(notes[selected])
-        advanced(notes[selected])
+      if clip == nil, let demo = Bundle.main.url(forResource: "duoprobe", withExtension: "mp3") {
+        Button {
+          load(demo, example: true)
+        } label: {
+          Label("试用内置音频 · 上下行音阶", systemImage: "music.note")
+        }
       }
     } header: {
-      Text("原调听选 · 虚线标记存疑音")
+      Text("本机识谱")
     } footer: {
-      Text("点选一个音，听原声和相邻的候选音，再确认或保留。未校对的存疑音会影响整曲评分。")
+      if clip == nil { Text("支持 MP3、M4A、WAV 和 AAC。音频只在本机分析。") }
     }
-  }
-
-  private func noteCell(_ i: Int) -> some View {
-    let n = notes[i]
-    let flagged = n.confidence < 0.7 && !reviewed.contains(i)
-    return VStack(spacing: 5) {
-      Text("\(i + 1)").font(.caption2)
-      Text(nameOf(n.key)).font(.headline)
-    }
-    .foregroundStyle(selected == i ? Color.sea : Color.white)
-    .frame(width: 54, height: 58)
-    .background(selected == i ? Color.jade : Color.panel, in: RoundedRectangle(cornerRadius: 9))
-    .overlay(
-      RoundedRectangle(cornerRadius: 9).stroke(
-        flagged ? Color.honey : .clear,
-        style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
-    )
-    .padding(1)
-  }
-
-  @ViewBuilder private func candidates(_ note: HeardNote) -> some View {
-    Button {
-      listen(
-        max(start, start + note.start - 0.14), min(end, start + note.start + note.length + 0.22))
-    } label: {
-      Label(
-        playing ? "停止原声" : "听这处原声 · " + clipClock(start + note.start), systemImage: "speaker.wave.2"
-      )
-    }
-    HStack(spacing: 8) {
-      ForEach([note.key - 1, note.key, note.key + 1], id: \.self) { k in
-        Button {
-          stop()
-          proposal = k
-          s.sample(k, s.tone)
-        } label: {
-          Text(nameOf(k)).font(.headline)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(
-              (proposal ?? note.key) == k ? Color.jade : Color.panel,
-              in: RoundedRectangle(cornerRadius: 9)
-            )
-            .foregroundStyle((proposal ?? note.key) == k ? Color.sea : Color.white)
+    .disabled(busy)
+    if let clip {
+      Section {
+        LabeledContent(hasExample ? "示例音阶" : clip.title, value: clipClock(duration)).lineLimit(1)
+        Picker("识别方式", selection: $sourceType) {
+          ForEach(Transcriber.Source.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        }.pickerStyle(.segmented)
+        VStack(spacing: 5) {
+          ClipOverview(
+            peaks: peaks, duration: duration, start: start, end: end, playhead: playhead,
+            onRange: updateRange)
+          HStack {
+            Text(clipClock(start))
+            Spacer()
+            Text(String(format: "%.1f 秒", end - start)).foregroundStyle(Color.jade)
+            Spacer()
+            Text(clipClock(end))
+          }.font(.caption.monospacedDigit())
         }
-        .buttonStyle(.plain)
-      }
-    }
-    HStack {
-      Button("恢复原音") {
-        notes[selected] = originals[selected]
-        reviewed.remove(selected)
-        proposal = nil
-      }
-      Spacer()
-      Button("确认 " + nameOf(proposal ?? note.key)) {
-        stop()
-        notes[selected].key = proposal ?? note.key
-        reviewed.insert(selected)
-        proposal = nil
-        if let next = uncertain.first(where: { $0 > selected }) ?? uncertain.first { select(next) }
-      }.fontWeight(.semibold)
-    }.buttonStyle(.borderless)
-  }
-
-  private func advanced(_ note: HeardNote) -> some View {
-    DisclosureGroup("高级修订") {
-      Stepper(
-        "候选音高 · " + nameOf(proposal ?? note.key),
-        value: Binding(
-          get: { proposal ?? note.key },
-          set: { candidate in
-            stop()
-            proposal = candidate
-            s.sample(candidate, s.tone)
-          }
-        ), in: 24...100)
-      Stepper(
-        "时值 · " + String(format: "%.2f 拍", note.length * bpm / 60),
-        value: Binding(
-          get: { max(0.25, min(16, note.length * bpm / 60)) },
-          set: { notes[selected].length = $0 * 60 / bpm }
-        ), in: 0.25...16, step: 0.25)
-      Button(downbeat == selected ? "已设为第一拍" : "将此音对齐小节第一拍") {
-        stop()
-        downbeat = selected
-      }.disabled(downbeat == selected)
-      Text("可保留强拍前的弱起。时值最长到下一个音开始。").font(.caption).foregroundStyle(Color.fog)
+        HStack {
+          Button(playing ? "停止" : "试听选段") { listen(start, end) }
+          Spacer()
+          Button("选 30 秒") {
+            let a = min(start, max(0, duration - 30))
+            updateRange(a, min(duration, a + 30))
+          }.disabled(duration <= 30)
+          Spacer()
+          Button("全曲") { updateRange(0, duration) }
+        }.buttonStyle(.borderless)
+        DisclosureGroup("精调起止时间") {
+          Stepper(
+            "起点  " + clipClock(start),
+            value: Binding(get: { start }, set: { updateRange($0, end) }),
+            in: 0...max(0, end - 0.10), step: 0.1)
+          Stepper(
+            "终点  " + clipClock(end), value: Binding(get: { end }, set: { updateRange(start, $0) }),
+            in: min(duration, start + 0.1)...duration, step: 0.1)
+        }.font(.subheadline.monospacedDigit())
+        Button {
+          analyze()
+        } label: {
+          Label("识别这段旋律", systemImage: "waveform").frame(maxWidth: .infinity, minHeight: 36)
+        }.buttonStyle(.borderedProminent).foregroundStyle(Color.sea).disabled(end - start < 0.099)
+      } header: {
+        Text("拖动两端选段，拖动中间平移")
+      } footer: {
+        Text(
+          sourceType == .mix
+            ? "默认保留原音区和节奏，过密的音会在入门谱中筛选。识别后可对照原声。伴奏、和声及间奏可能造成错音或漏音。"
+            : "适合哼唱、清唱或单音独奏。默认保留细节，可在识别后简化。")
+      }.disabled(busy)
     }
   }
 
-  @ViewBuilder private var settings: some View {
+  private func summary(_ song: Song, _ full: Song) -> some View {
     Section {
+      HStack {
+        Text(title.isEmpty ? "我的旋律" : title).lineLimit(1).font(.headline)
+        Spacer()
+        Button("重新选段") {
+          if editor.hasEdits || proposal != nil { confirmReset = true } else { returnToAudio() }
+        }.font(.subheadline).buttonStyle(.borderless)
+      }
+      Picker("谱面难度", selection: $density) {
+        ForEach(PracticeDensity.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+      }.pickerStyle(.segmented)
+      VStack(alignment: .leading, spacing: 9) {
+        HStack {
+          if density != .detail {
+            Text("\(full.notes.count) 音").foregroundStyle(Color.fog)
+            Image(systemName: "arrow.right").font(.caption)
+          }
+          Text("\(song.notes.count) 音").font(.headline).foregroundStyle(Color.jade)
+          Spacer()
+          Text("\(song.bars) 小节 · \(song.label)").font(.subheadline)
+        }
+        Text(density.hint).font(.caption).foregroundStyle(Color.fog)
+        if flaggedCount * 3 >= song.notes.count && flaggedCount > 0 {
+          Text("有 \(flaggedCount) 个音待核对，可能混入伴奏。建议先合听。")
+            .font(.caption).foregroundStyle(Color.honey)
+        }
+        PracticeStrip(song: song, index: playingIndex(song)) { index in
+          if let source = song.notes[index].source {
+            stop()
+            if let raw = editor.rows.firstIndex(where: {
+              abs(start + $0.note.start - source) < 0.001
+            }) {
+              editor.select(raw)
+              compareFrom = max(start, source - 0.25)
+              proposal = nil
+              editingNotes = true
+            }
+            s.sample(song.notes[index].key, s.tone)
+          }
+        }
+      }
+      comparison(song, full)
+      Toggle("保存后慢练 · " + (bpm > 120 ? "0.5×" : "0.75×"), isOn: $slow)
+      Button {
+        save()
+      } label: {
+        Label("保存并开始练习", systemImage: "pianokeys").frame(maxWidth: .infinity, minHeight: 36)
+      }.buttonStyle(.borderedProminent).foregroundStyle(Color.sea)
+        .disabled(proposal != nil || song.notes.isEmpty)
+      if proposal != nil { Text("请确认候选音，或选其他音符放弃修改。").font(.caption) }
+    } header: {
+      Text(method + "  ·  " + String(format: "%.1f BPM", bpm))
+    } footer: {
+      Text(density == .detail && !white ? "点简谱里的音可以试听和修订。虚线表示存疑。" : "点简谱里的音可以修订。保存时也会保留原调详细谱。")
+    }
+  }
+
+  @ViewBuilder private var correction: some View {
+    Section {
+      DisclosureGroup(isExpanded: $editingNotes) {
+        HStack {
+          Button("撤销") { edit { $0.undo() } }.disabled(!editor.canUndo)
+          Button("重做") { edit { $0.redo() } }.disabled(!editor.canRedo)
+          Spacer()
+          Button("下一个存疑音") {
+            stop()
+            proposal = nil
+            editor.nextFlag()
+          }.disabled(uncertain.isEmpty)
+        }.buttonStyle(.borderless).font(.subheadline)
+        if let note {
+          HStack {
+            Button {
+              select(selected - 1)
+            } label: {
+              Image(systemName: "chevron.left").frame(width: 36, height: 38)
+            }.disabled(selected == 0)
+            Spacer()
+            Text("第 \(selected+1) / \(editor.rows.count) 音 · " + nameOf(note.key))
+              .font(.subheadline.monospacedDigit()).foregroundStyle(
+                editor.rows[selected].flagged ? Color.honey : Color.jade)
+            Spacer()
+            Button {
+              select(selected + 1)
+            } label: {
+              Image(systemName: "chevron.right").frame(width: 36, height: 38)
+            }.disabled(selected + 1 >= editor.rows.count)
+          }.buttonStyle(.borderless)
+          Button {
+            listen(
+              max(start, start + note.start - 0.14),
+              min(end, start + note.start + note.length + 0.22))
+          } label: {
+            Label(
+              playing ? "停止原声" : "听这处原声 · " + clipClock(start + note.start),
+              systemImage: "speaker.wave.2")
+          }
+          HStack(spacing: 7) {
+            ForEach(
+              [note.key - 1, note.key, note.key + 1].filter { (24...100).contains($0) }, id: \.self
+            ) { k in
+              Button {
+                propose(k)
+              } label: {
+                Text(nameOf(k)).font(.headline).frame(maxWidth: .infinity, minHeight: 42)
+                  .background(
+                    (proposal ?? note.key) == k ? Color.jade : Color.panel,
+                    in: RoundedRectangle(cornerRadius: 10)
+                  )
+                  .foregroundStyle((proposal ?? note.key) == k ? Color.sea : Color.white)
+              }.buttonStyle(.plain)
+            }
+          }
+          HStack {
+            Button("恢复音高") { edit { $0.revertPitch() } }
+            Spacer()
+            Button("确认 " + nameOf(proposal ?? note.key)) {
+              let value = proposal ?? note.key
+              let flagged = editor.rows[selected].flagged
+              edit {
+                $0.usePitch(value)
+                if flagged { $0.nextFlag() }
+              }
+            }.bold()
+          }.buttonStyle(.borderless)
+          HStack {
+            Button("拆成两音") { edit { $0.split() } }.disabled(note.length < 0.15)
+            Spacer()
+            Button("合并后音") { edit { $0.joinNext() } }.disabled(selected + 1 >= editor.rows.count)
+            Spacer()
+            Button("删音", role: .destructive) { edit { $0.remove() } }.disabled(
+              editor.rows.count == 1)
+          }.buttonStyle(.borderless).disabled(proposal != nil)
+          Stepper(
+            "音高 · " + nameOf(proposal ?? note.key),
+            value: Binding(get: { proposal ?? note.key }, set: { propose($0) }), in: 24...100)
+          Stepper(
+            "时值 · " + String(format: "%.2f 拍", note.length * bpm / 60),
+            onIncrement: {
+              let t = note.length + 15 / bpm
+              edit { $0.resize(t) }
+            },
+            onDecrement: {
+              let t = note.length - 15 / bpm
+              edit { $0.resize(t) }
+            }
+          ).disabled(proposal != nil)
+          Button(editor.downbeat == selected ? "已设为第一拍" : "将此音对齐小节第一拍") {
+            edit { $0.align() }
+          }.disabled(editor.downbeat == selected || proposal != nil)
+        }
+      } label: {
+        Label("校对详细谱 · \(uncertain.count) 个存疑音", systemImage: "pencil")
+      }
+    } footer: {
+      if editingNotes { Text("先修订详细谱，再按难度筛选。合并会保留前音的音高。未确认的存疑音可能影响整曲评分。") }
+    }
+  }
+
+  private var scoreSettings: some View {
+    Section("曲名与节拍") {
       TextField("曲名", text: $title)
       Picker("原调 · 1 =", selection: $tonic) {
         ForEach(0..<12, id: \.self) { i in Text(pitchNames[i]).tag(i) }
       }
-      Stepper("\(Int(bpm)) BPM", value: $bpm, in: 40...220, step: 1)
-      Toggle("简化节奏", isOn: $simplified)
-      if tonic != 0 {
-        Toggle("另存白键优先版 · 1 = C", isOn: $white)
-        if white { Text("仍保留原调谱。练习版将整体移调，个别变化音仍需黑键。").font(.caption).foregroundStyle(Color.fog) }
+      if tonic != 0 { Toggle("另存白键优先版 · 1 = C", isOn: $white) }
+      Picker("拍号", selection: $meter) {
+        ForEach([2, 3, 4], id: \.self) { Text("\($0)/4").tag($0) }
       }
-      Button(s.previewing ? "停止琴声" : "试听练习谱") { preview() }
-        .disabled(busy || proposal != nil)
-      Button {
-        save()
-      } label: {
-        Label("保存并开始练习", systemImage: "pianokeys")
-          .frame(maxWidth: .infinity, minHeight: 36)
-      }.buttonStyle(.borderedProminent).foregroundStyle(Color.sea)
-        .disabled(busy || proposal != nil)
-      if proposal != nil { Text("请先确认所选音高，或点击其他音符放弃本次修改。").font(.caption) }
-    } header: {
-      Text("保存练习谱")
-    } footer: {
-      Text("默认按 4/4 拍整理。简化后按半拍合并密集短音。仅保存乐谱，离开后清理音频副本。")
+      Stepper(String(format: "%.1f BPM", bpm), value: $bpm, in: 40...220, step: 1)
+      HStack {
+        Button("减半") { bpm /= 2 }.disabled(bpm < 80)
+        Spacer()
+        Button("加倍") { bpm *= 2 }.disabled(bpm > 110)
+      }.buttonStyle(.borderless)
     }
   }
 
   private func clipClock(_ time: Double) -> String {
-    let ticks = Int((time * 100).rounded())
+    let ticks = Int((max(0, time) * 100).rounded())
     return String(format: "%02d:%02d.%02d", ticks / 6000, ticks / 100 % 60, ticks % 100)
   }
-
-  private func select(_ index: Int) {
+  private func select(_ i: Int) {
     stop()
-    selected = index
     proposal = nil
+    editor.select(i)
   }
-
+  private func propose(_ key: Int) {
+    stop()
+    proposal = key
+    s.sample(key, s.tone)
+  }
+  private func edit(_ op: (inout MelodyEdit) -> Void) {
+    proposal = nil
+    op(&editor)
+    rebuild()
+  }
+  private func rebuild() {
+    guard !editor.rows.isEmpty else { return }
+    stop()
+    let full = editor.arrange(
+      name: title, bpm: bpm, tonic: tonic, simple: false, start: start, meter: meter)
+    let level = full.practiceVersion(density)
+    detailed = full
+    practice = white && tonic != 0 ? level.whiteVersion() : level
+    flaggedCount = level.notes.filter(\.uncertain).count
+  }
+  private func returnToAudio() {
+    stop()
+    editor = MelodyEdit()
+    practice = nil
+    detailed = nil
+    proposal = nil
+    editingNotes = false
+    errorText = ""
+  }
   private func stop() {
     playerStop?.cancel()
     playerStop = nil
     player?.pause()
+    player?.volume = 1
+    overlaying = false
     playing = false
+    playhead = nil
+    previewOrigin = nil
     s.stopReplay()
   }
-
   private func listen(_ from: Double, _ until: Double) {
     if playing {
       stop()
@@ -346,42 +462,45 @@ struct TranscriptionView: View {
       return
     }
     playing = true
+    playhead = from
     playerStop = Task { @MainActor in
-      try? await Task.sleep(nanoseconds: UInt64((until - from) * 1_000_000_000))
+      while !Task.isCancelled && player.isPlaying && player.currentTime < until {
+        playhead = player.currentTime
+        try? await Task.sleep(nanoseconds: 40_000_000)
+      }
       guard !Task.isCancelled else { return }
       player.pause()
+      player.volume = 1
+      if overlaying { s.stopReplay(); overlaying = false }
       playing = false
+      playhead = nil
     }
   }
-
   private func updateRange(_ a: Double, _ b: Double) {
+    guard !busy || clip != nil else { return }
     stop()
     start = max(0, min(a, duration - 0.1))
     end = min(duration, max(start + 0.1, b))
-    notes = []
-    originals = []
-    proposal = nil
-    reviewed = []
-    selected = 0
-    downbeat = 0
     errorText = ""
   }
-
   private func cancel() {
+    ticket = UUID()
     job?.cancel()
+    job = nil
+    progress = nil
     busy = false
     stop()
   }
-
   private func load(_ url: URL, example: Bool = false) {
     cancel()
-    errorText = ""
     busy = true
+    errorText = ""
     job = Task { @MainActor in
       defer { if !Task.isCancelled { busy = false } }
       do {
-        let local = try await Task.detached(priority: .userInitiated) { try ImportedClip(url) }
-          .value
+        let worker = Task.detached(priority: .userInitiated) { try ImportedClip(url) }
+        let local = try await withTaskCancellationHandler(
+          operation: { try await worker.value }, onCancel: { worker.cancel() })
         try Task.checkCancellation()
         let audio = try AVAudioPlayer(contentsOf: local.url)
         guard audio.duration.isFinite, audio.duration > 0.1 else {
@@ -390,49 +509,75 @@ struct TranscriptionView: View {
         player = audio
         clip = local
         duration = audio.duration
-        title = example ? "音阶练习" : local.title
-        if example && duration > 8.75 {
-          updateRange(0.75, 8.75)
-        } else {
-          updateRange(0, min(duration, 24))
+        hasExample = example
+        let base = example ? "音阶练习" : local.title
+        let names = Set(s.imports.map(\.title))
+        title = base
+        var suffix = 1
+        while names.contains(title) || PracticeDensity.allCases.contains(where: {
+          names.contains(title + " · " + $0.rawValue)
+        }) {
+          suffix += 1
+          title = base + "（\(suffix)）"
+        }
+        sourceType = example ? .solo : .mix
+        if example && duration >= 8.75 { updateRange(0.75, 8.75) } else { updateRange(0, duration) }
+        peaks = []
+        waveJob?.cancel()
+        waveJob = Task { @MainActor in
+          let reader = Task.detached(priority: .utility) { try ClipWaveform.read(url: local.url) }
+          let values = try? await withTaskCancellationHandler(
+            operation: { try await reader.value }, onCancel: { reader.cancel() })
+          if !Task.isCancelled, local === clip { peaks = values ?? [] }
         }
       } catch {
         if !Task.isCancelled { errorText = "无法读取，请换用已下载且可播放的 MP3、M4A、WAV 或 AAC 文件。" }
       }
     }
   }
-
   private func analyze() {
     guard let clip, !busy else { return }
     stop()
     errorText = ""
     busy = true
+    progress = 0
     let offset = start
     let span = end - start
-    notes = []
-    originals = []
-    reviewed = []
-    proposal = nil
-    downbeat = 0
+    let kind = sourceType
+    let id = UUID()
+    ticket = id
+    let update: @Sendable (Double) -> Void = { fraction in
+      Task { @MainActor in
+        if ticket == id && busy { progress = max(progress ?? 0, fraction) }
+      }
+    }
     job = Task { @MainActor in
-      defer { if !Task.isCancelled { busy = false } }
+      defer {
+        if !Task.isCancelled {
+          busy = false
+          progress = nil
+        }
+      }
       let worker = Task.detached(priority: .userInitiated) {
-        try Transcriber.analyze(url: clip.url, start: offset, duration: span)
+        try Transcriber.analyze(
+          url: clip.url, start: offset, duration: span, sourceType: kind, progress: update)
       }
       do {
         let draft = try await withTaskCancellationHandler(
-          operation: { try await worker.value },
-          onCancel: { worker.cancel() })
+          operation: { try await worker.value }, onCancel: { worker.cancel() })
         try Task.checkCancellation()
         guard !draft.notes.isEmpty else { throw Transcriber.Problem.noMelody }
+        editor = MelodyEdit(notes: draft.notes, span: span, phase: draft.beatPhase)
         bpm = draft.bpm
         tonic = draft.tonic
         method = draft.method
-        originals = draft.notes
-        notes = draft.notes
-        selected = uncertain.first ?? 0
-        simplified = false
+        meter = 4
         white = false
+        density = kind == .mix ? .easy : .detail
+        slow = false
+        compareFrom = start
+        wholeComparison = false
+        rebuild()
       } catch {
         if !Task.isCancelled {
           errorText = (error as? Transcriber.Problem)?.localizedDescription ?? "音频解码失败，请换一段旋律或其他文件。"
@@ -440,67 +585,166 @@ struct TranscriptionView: View {
       }
     }
   }
+  private var speed: Double { slow ? (bpm > 120 ? 0.5 : 0.75) : 1 }
+  private enum Audition { case source, piano, together }
 
-  private func arranged(simple: Bool) -> Song {
-    let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
-    let grid = simple ? 2.0 : 4.0
-    let scale = bpm / 60
-    let first = notes.first?.start ?? 0
-    let anchor = notes.indices.contains(downbeat) ? notes[downbeat].start : first
-    let beatsBefore = ceil((anchor - first) * scale / 4) * 4
-    var sequence = [Note]()
-    for (i, input) in notes.enumerated() {
-      let at = max(0, beatsBefore + ((input.start - anchor) * scale * grid).rounded() / grid)
-      let length = max(1 / grid, (input.length * scale * grid).rounded() / grid)
-      let event = Note(
-        key: input.key, beat: at, length: length,
-        uncertain: !reviewed.contains(i) && input.confidence < 0.7, source: start + input.start)
-      if let previous = sequence.last {
-        if previous.beat == at {
-          if previous.length < event.length { sequence[sequence.count - 1] = event }
-          continue
+  private func comparison(_ song: Song, _ full: Song) -> some View {
+    VStack(spacing: 9) {
+      HStack {
+        if end - start > 12 {
+          Button(wholeComparison ? "听到底" : "听 12 秒") {
+            stop()
+            wholeComparison.toggle()
+          }.font(.caption.bold()).buttonStyle(.borderless)
+        } else {
+          Text("原速对照").font(.caption.bold())
         }
-        sequence[sequence.count - 1].length = min(previous.length, at - previous.beat)
+        Text("\(clipClock(compareFrom).prefix(5)) – \(clipClock(min(end, compareFrom + comparisonLength)).prefix(5))")
+          .font(.caption.monospacedDigit()).foregroundStyle(Color.fog)
+        Spacer()
+        if end - start > 12 {
+          Button("找清晰乐句") {
+            stop()
+            compareFrom = full.comparisonStart(start: start, end: end, span: 12)
+          }.font(.caption.bold()).buttonStyle(.borderless)
+        }
       }
-      sequence.append(event)
+      if end - start > 12 {
+        Slider(value: Binding(get: { compareFrom }, set: { time in
+          stop()
+          compareFrom = time
+        }), in: start...max(start + 0.01, end - 0.1))
+          .accessibilityLabel("对照起点").accessibilityValue(clipClock(compareFrom))
+      }
+      HStack {
+        compareButton("原声", mode: .source, icon: "speaker.wave.2", song: song)
+        Spacer()
+        compareButton("琴声", mode: .piano, icon: "pianokeys", song: song)
+        Spacer()
+        compareButton("合听", mode: .together, icon: "waveform", song: song)
+      }.buttonStyle(.borderless).font(.subheadline.bold())
+      if song.shift != 0 {
+        Text("已移调，琴声会与原声不同。关闭白键优先可还原音高。")
+          .font(.caption).foregroundStyle(Color.honey)
+      } else {
+        Text("原速对照，慢练设置只在保存后生效。").font(.caption).foregroundStyle(Color.fog)
+      }
+      if !wholeComparison && !song.notes.isEmpty && song.comparisonNotes(
+        from: compareFrom, until: min(end, compareFrom + comparisonLength)).isEmpty
+      {
+        Text("这段没有识别到旋律，试试移动对照起点。").font(.caption).foregroundStyle(Color.honey)
+      }
     }
-    let stem = name.isEmpty ? "我的旋律" : name
-    return Song(title: stem + (simple ? " · 简化" : ""), tonic: tonic, bpm: bpm, notes: sequence)
   }
-
-  private func preview() {
-    if s.previewing {
-      stop()
+  private func compareButton(_ text: String, mode: Audition, icon: String, song: Song) -> some View {
+    let isOn = overlaying ? mode == .together
+      : (mode == .source && playing) || (mode == .piano && previewOrigin != nil && s.previewing)
+    return Button {
+      if isOn { stop() } else { compare(song, mode: mode) }
+    } label: {
+      Label(isOn ? "停止" : text, systemImage: isOn ? "stop.fill" : icon)
+        .frame(minHeight: 34)
+    }.disabled(proposal != nil && mode != .source)
+  }
+  private func compare(_ song: Song, mode: Audition) {
+    stop()
+    errorText = ""
+    let from = compareFrom
+    let until = min(end, from + comparisonLength)
+    guard until > from else { return }
+    if mode == .source { listen(from, until); return }
+    let unit = 60 / bpm
+    var events = [PlayEvent]()
+    for note in song.comparisonNotes(from: from, until: until) {
+      events.append(.init(time: note.beat * unit, key: note.key, down: true, tone: s.tone))
+      events.append(.init(time: (note.beat + note.length) * unit, key: note.key, down: false, tone: s.tone))
+    }
+    guard !events.isEmpty else {
+      errorText = "这段没有可试听的音符，请移动起点。"
       return
     }
-    stop()
-    var song = arranged(simple: simplified)
-    if white && tonic != 0 { song = song.whiteVersion() }
-    let origin = song.notes.first?.beat ?? 0
-    let unit = 60 / bpm
-    var events: [PlayEvent] = []
-    for note in song.notes {
-      let t = (note.beat - origin) * unit
-      events.append(PlayEvent(time: t, key: note.key, down: true, tone: s.tone))
-      events.append(
-        PlayEvent(time: t + unit * note.length * 0.92, key: note.key, down: false, tone: s.tone))
+    if mode == .together {
+      listen(from, until)
+      guard playing else { return }
+      player?.volume = 0.38
+      overlaying = true
     }
+    previewOrigin = from
     s.replay(events)
   }
-
-  private func save() {
-    stop()
-    guard !notes.isEmpty else { return }
-    let song = arranged(simple: simplified)
-    if simplified { s.add(arranged(simple: false)) }
-    s.add(song)
-    if white && tonic != 0 {
-      let copy = song.whiteVersion()
-      s.add(copy)
-      s.choose(copy)
-    } else {
-      s.choose(song)
+  private func playingIndex(_ song: Song) -> Int? {
+    if let t = playhead { return song.soundingNote(at: t) }
+    if let origin = previewOrigin, s.previewing {
+      return song.soundingNote(at: origin + s.previewTime)
     }
+    return nil
+  }
+  private func save() {
+    guard proposal == nil else { return }
+    rebuild()
+    guard let full = detailed, let song = practice, !song.notes.isEmpty else { return }
+    var pending = [full]
+    if density != .detail && white && tonic != 0 { pending.append(full.practiceVersion(density)) }
+    if song.id != full.id { pending.append(song) }
+    guard s.addBatch(pending) else {
+      errorText = s.info ?? "保存失败，请检查本机空间。"
+      s.info = nil
+      return
+    }
+    s.choose(song)
+    s.speed = speed
     s.sheet = nil
+  }
+}
+
+/// A compact, bar-labelled preview of the actual notes that will be saved.
+private struct PracticeStrip: View {
+  let song: Song
+  let index: Int?
+  let select: (Int) -> Void
+  var body: some View {
+    ScrollViewReader { proxy in
+      ScrollView(.horizontal, showsIndicators: false) {
+        LazyHStack(spacing: 6) {
+          ForEach(song.notes.indices, id: \.self) { i in
+            cell(i).id(i)
+          }
+        }.padding(.vertical, 3)
+      }.frame(height: 90)
+        .onChange(of: index) { _, i in if let i { proxy.scrollTo(i, anchor: .center) } }
+        .onChange(of: song.id) { _, _ in
+          if !song.notes.isEmpty { proxy.scrollTo(0, anchor: .leading) }
+        }
+    }
+  }
+  private func cell(_ i: Int) -> some View {
+    let n = song.notes[i]
+    let numeral = song.numeral(n)
+    let bar = song.bar(n)
+    let first = i == 0 || song.bar(song.notes[i - 1]) != bar
+    let active = index == i
+    return Button {
+      select(i)
+    } label: {
+      VStack(spacing: 2) {
+        Text(first ? "第 \(bar+1) 节" : " ").font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
+        Text(numeral.0).font(.system(size: 21, weight: .bold, design: .rounded))
+          .overlay(alignment: numeral.1 > 0 ? .top : .bottom) {
+            if numeral.1 != 0 {
+              Text(String(repeating: "•", count: min(3, abs(numeral.1)))).font(.caption2.bold())
+                .offset(y: numeral.1 > 0 ? -6 : 6)
+            }
+          }.frame(height: 35)
+        Text(nameOf(n.key)).font(.caption2)
+      }
+      .frame(width: 52, height: 80)
+      .foregroundStyle(active ? Color.sea : Color.white)
+      .background(active ? Color.jade : Color.panel, in: RoundedRectangle(cornerRadius: 9))
+      .overlay(
+        RoundedRectangle(cornerRadius: 9).stroke(
+          n.uncertain ? Color.honey : Color.clear, style: StrokeStyle(lineWidth: 1.6, dash: [4, 3]))
+      )
+    }.buttonStyle(.plain).accessibilityLabel(
+      "第 \(bar+1) 小节，\(nameOf(n.key))" + (n.uncertain ? "，存疑" : ""))
   }
 }

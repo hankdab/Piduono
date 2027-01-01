@@ -167,10 +167,12 @@ struct Stage: View {
       } else {
         if !compact {
           HStack {
-            Text(s.song.label + "   4/4  ·  " + String(Int(s.song.bpm * s.speed)) + " BPM")
+            Text(
+              s.song.label + "   " + String(s.song.beatsPerBar) + "/4  ·  "
+                + String(Int((s.song.bpm * s.speed).rounded())) + " BPM")
             if s.song.shift != 0 { Text("已移调").foregroundStyle(Color.honey) }
             Spacer()
-            Text("第 \(s.target.map(s.song.bar).map{$0+1} ?? 1) / \(s.song.bars) 小节")
+            Text("第 \(s.visibleBar + 1) / \(s.song.bars) 小节")
           }.font(.subheadline.monospacedDigit()).foregroundStyle(Color.fog).padding(.top, 4)
         }
         NumberedScore(s: s).frame(maxHeight: .infinity)

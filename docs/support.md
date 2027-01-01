@@ -20,10 +20,12 @@
 
 ### 怎么把一段旋律变成简谱？
 
-1. 点顶部的导入图标，或在「曲库」点「从音频扒谱」。没有现成文件时，可先试用内置的上下行音阶。
-2. 从「文件」选择设备可读取的 MP3、M4A、WAV 或 AAC 文件。若文件还在云端，请先下载到本机。
-3. 选一段清晰的独唱、哼唱或单音独奏，建议 8 至 16 小节。试听后点「识别这段旋律」。和弦、多声部和复杂伴奏都可能使结果不准。
-4. 点「下一个存疑音」，对照原声与候选音，确认音高。需要时调整速度和第一拍，再点「保存并开始练习」。练习谱默认按 4/4 拍整理。请在离开导入页前完成原声校对。
+1. 点顶部导入按钮，或在「曲库」点「从音频扒谱」。选本机可读取的 MP3、M4A、WAV、AAC，也可以试用内置的带伴奏旋律或音阶。
+2. 流行歌选「歌曲 · 有伴奏」，哼唱或独奏选「清唱 · 单音」。默认识别整首，拖动波形两端可只练其中一句。点「识别这段旋律」。
+3. 「入门」保留所选音的原有音高和起拍，相邻按键至少相隔半拍。建议先点「找清晰乐句」，用「原声」「琴声」「合听」比较同一段。试听按原速进行，想放慢可以打开「保存后慢练」。跨度大的旋律在「等我弹」下会切换键盘音区。要保留快速音可选「标准」或「详细」，「极简」仅适合练轮廓。
+4. 识别只估计一条旋律，伴奏和间奏可能被误认。点虚线音符校对，必要时调整速度、拍号或第一拍。离开导入页前完成原声对比。点「保存并开始练习」进入「等我弹」，保存简化谱会同时保留原调详细谱。
+
+已有的导入谱可在「练习设置」点「把当前曲谱简化为入门谱」。这会沿用已有识别结果。要重新估计主旋律和节拍，请重新导入音频。
 
 ### 怎么录制、回听和导出？
 
@@ -59,10 +61,12 @@ The beat practice report shows note accuracy, timing and fluency. You may see no
 
 ### How do I turn audio into numbered notation?
 
-1. Tap the import icon or select 从音频扒谱 in 曲库. You can try the built-in scale sample first.
-2. Choose a readable MP3, M4A, WAV or AAC file in Files. Download cloud files to the device first.
-3. Select a clear solo melody, such as 8 to 16 bars of humming, unaccompanied singing or a single-note instrument. Preview it and tap 识别这段旋律. Chords, overlapping parts and backing tracks can reduce accuracy.
-4. Tap 下一个存疑音 to review uncertain notes. Compare the original sound with the suggested pitches. Adjust the tempo and downbeat as needed, then tap 保存并开始练习. The score uses 4/4 time by default. Finish comparing the original audio before leaving the import screen.
+1. Tap the import icon or select 从音频扒谱 in 曲库. Choose a local MP3, M4A, WAV or AAC file or a built-in example.
+2. Use 歌曲 · 有伴奏 for a mix or 清唱 · 单音 for a solo. Analyze the full song or drag the waveform handles to select a passage, then tap 识别这段旋律.
+3. 入门 keeps selected pitches and their original score positions at least half a beat apart. Tap 找清晰乐句, then compare 原声 (recording), 琴声 (piano) and 合听 (both) at normal speed. 保存后慢练 slows down practice. Try 标准 or 详细 for faster runs. 极简 keeps only the outline.
+4. Only one melody is estimated. Backing instruments may be mistaken for the lead. Review dashed notes and adjust the tempo, meter and downbeat before leaving the import screen. Tap 保存并开始练习 to keep both the simplified and detailed scores and start in 等我弹.
+
+Use 把当前曲谱简化为入门谱 in 练习设置 to simplify an existing import. Import the source file again to reanalyze the melody and tempo.
 
 ### How do I record and export a take?
 

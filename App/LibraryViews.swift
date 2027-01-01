@@ -38,6 +38,11 @@ struct SongList: View {
             if s.song.id == song.id { Image(systemName: "checkmark.circle.fill") }
           }
         }
+        .swipeActions(edge: .leading, allowsFullSwipe: false) {
+          if s.imports.contains(where: { $0.id == song.id }) && !song.isEasy {
+            Button("生成入门谱") { s.practiceEasy(song) }.tint(.teal)
+          }
+        }
         .swipeActions {
           if s.imports.contains(where: { $0.id == song.id }) {
             Button(role: .destructive) {
@@ -67,6 +72,17 @@ struct PracticeSettings: View {
         if s.bluetooth { Text("无线输出存在延迟，建议改用扬声器或有线耳机进行跟拍。").foregroundStyle(Color.honey) }
       }
       if s.mode != .free {
+        if s.imports.contains(where: { $0.id == s.song.id }) && !s.song.isEasy {
+          Section {
+            Button {
+              s.practiceEasy(s.song)
+            } label: {
+              Label("把当前曲谱简化为入门谱", systemImage: "music.note")
+            }
+          } footer: {
+            Text("保留原来的音区和起拍位置，过密处至少间隔半拍。原谱保留在曲库。")
+          }
+        }
         Section("练习范围") {
           Toggle("循环练习，每遍单独保存", isOn: $s.looping).onChange(of: s.looping) { _, _ in s.cycle = 1 }
           Stepper(

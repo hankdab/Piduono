@@ -17,7 +17,12 @@ enum Sheet: String, Identifiable {
   @Published var sheet: Sheet?
   let audio: PianoAudio
   @Published var tone: Tone = .grand
-  @Published var speed = 1.0
+  @Published var speed = 1.0 {
+    didSet {
+      guard !transient, speed != oldValue, Self.practiceSpeeds.contains(speed) else { return }
+      UserDefaults.standard.set(speed, forKey: speedKey)
+    }
+  }
   @Published var beat = 0.0
   @Published var index = 0
   @Published var firstKey = 28
@@ -52,6 +57,7 @@ enum Sheet: String, Identifiable {
   @Published var holdStarted = 0.0
   @Published var playlist: [PlayEvent] = []
   private var start = 0.0, previous = 0.0, lastTick = -100
+  private var soundingDemoIndex: Int?
   private var pulse: Timer?
   private var saved = false, replayPos = 0, partial = false
   private var completedThisTake = 0
@@ -63,13 +69,46 @@ enum Sheet: String, Identifiable {
   private var lastWait = 0.0
   private var timerBase = 0.0
   private let folder = URL.documentsDirectory
+  private static let practiceSpeeds: Set<Double> = [0.5, 0.75, 1]
+  private var speedKey: String {
+    // Built-in UUIDs are regenerated at launch. Imported scores keep their own
+    // persisted UUIDs, even when two arrangements share the same display title.
+    if Song.library.contains(where: { $0.id == song.id }) { return "speed.builtin." + song.title }
+    return "speed.import." + song.id.uuidString
+  }
+  private func restoredSpeed() -> Double {
+    if !transient {
+      let saved = UserDefaults.standard.double(forKey: speedKey)
+      if Self.practiceSpeeds.contains(saved) { return saved }
+    }
+    return 1
+  }
   var now: Double { ProcessInfo.processInfo.systemUptime }
   var spb: Double { 60 / (song.bpm * speed) }
   var offset: Double { Double(beginBar * song.beatsPerBar) }
   var endBeat: Double { Double((lastBar + 1) * song.beatsPerBar) }
-  var passage: [Note] { song.notes.filter { $0.beat >= offset && $0.beat < endBeat } }
-  var target: Note? { passage.indices.contains(index) ? passage[index] : nil }
-  var next: Note? { passage.indices.contains(index + 1) ? passage[index + 1] : nil }
+  private var firstNote: Int { beginBar == 0 ? 0 : song.lowerBound(forBeat: offset) }
+  private var lastExclusive: Int {
+    lastBar == song.bars - 1 ? song.notes.count : song.lowerBound(forBeat: endBeat)
+  }
+  var passage: [Note] { Array(song.notes[firstNote..<max(firstNote, lastExclusive)]) }
+  private func note(at i: Int) -> Note? {
+    let p = firstNote + i
+    guard i >= 0, p < lastExclusive, song.notes.indices.contains(p) else { return nil }
+    return song.notes[p]
+  }
+  var target: Note? { note(at: index) }
+  var next: Note? { note(at: index + 1) }
+  var visibleBar: Int {
+    if waitHeld, let n = target {
+      return min(
+        lastBar, max(beginBar, Int(min(beat, n.beat + n.length - 1e-6) / Double(song.beatsPerBar))))
+    }
+    if (active || paused) && (demo || mode == .beat) {
+      return min(lastBar, max(beginBar, Int(beat / Double(song.beatsPerBar))))
+    }
+    return target.map(song.bar) ?? beginBar
+  }
   var keysVisible: [Int] { keys(from: firstKey, count: width) }
   var elapsed: Double { active ? max(0, now - start) : previous }
   var renderedSeconds: Double { mode == .free ? max(0, beat) * spb : max(0, beat - offset) * spb }
@@ -104,15 +143,18 @@ enum Sheet: String, Identifiable {
     takes = read("takes.json", [Take]())
     useHaptic = UserDefaults.standard.bool(forKey: "haptic")
     if let old = UserDefaults.standard.string(forKey: "lastSong"),
-      let s = (Song.library + imports).first(where: { $0.title == old })
+      let s = imports.first(where: {
+        $0.id.uuidString == UserDefaults.standard.string(forKey: "lastImportID")
+      }) ?? (Song.library + imports).first(where: { $0.title == old })
     {
       song = s
       lastBar = s.bars - 1
       index = min(s.notes.count - 1, max(0, UserDefaults.standard.integer(forKey: "position")))
       partial = index > 0
       beat = target?.beat ?? 0
-      showKey()
+      preflight()
     }
+    speed = restoredSpeed()
     rememberedTone()
     pulse = Timer(timeInterval: 1.0 / 45, repeats: true) { [weak self] _ in
       MainActor.assumeIsolated { self?.tick() }
@@ -124,19 +166,24 @@ enum Sheet: String, Identifiable {
       [.bluetoothA2DP, .bluetoothHFP, .bluetoothLE, .airPlay].contains($0.portType)
     }
   }
-  func save<T: Encodable>(_ object: T, _ file: String) {
-    guard !transient else { return }
+  @discardableResult func save<T: Encodable>(_ object: T, _ file: String) -> Bool {
+    guard !transient else { return true }
     do {
       try JSONEncoder().encode(object).write(
         to: folder.appendingPathComponent(file), options: .atomic)
-    } catch { info = "本机保存失败，请检查剩余空间。" }
+      return true
+    } catch {
+      info = "本机保存失败，请检查剩余空间。"
+      return false
+    }
   }
   func remember() {
     guard !transient else { return }
     UserDefaults.standard.set(song.title, forKey: "lastSong")
+    UserDefaults.standard.set(song.id.uuidString, forKey: "lastImportID")
     UserDefaults.standard.set(
       mode == .wait
-        ? min(song.notes.count - 1, index + song.notes.prefix { $0.beat < offset }.count) : 0,
+        ? min(song.notes.count - 1, index + firstNote) : 0,
       forKey: "position")
   }
   func setTone(_ t: Tone) {
@@ -146,10 +193,30 @@ enum Sheet: String, Identifiable {
   func rememberedTone() {
     tone = Tone(rawValue: UserDefaults.standard.integer(forKey: "tone." + song.title)) ?? .grand
   }
+  func addBatch(_ songs: [Song]) -> Bool {
+    let pending = Array(songs.reversed()) + imports
+    guard save(pending, "songs.json") else { return false }
+    imports = pending
+    return true
+  }
   func add(_ item: Song) {
     imports.removeAll { $0.id == item.id }
     imports.insert(item, at: 0)
     save(imports, "songs.json")
+  }
+  func practiceEasy(_ item: Song) {
+    let easy = item.practiceVersion(.easy)
+    guard !easy.notes.isEmpty else { return }
+    if let previous = imports.first(where: {
+      $0.isEasy && $0.title == easy.title && $0.bpm == easy.bpm && $0.tonic == easy.tonic
+        && $0.beatsPerBar == easy.beatsPerBar && $0.notes == easy.notes
+    }) {
+      choose(previous)
+    } else {
+      guard addBatch([easy]) else { return }
+      choose(easy)
+    }
+    sheet = nil
   }
   func choose(_ item: Song, as m: Mode = .wait) {
     reset()
@@ -160,6 +227,7 @@ enum Sheet: String, Identifiable {
     lastBar = song.bars - 1
     beat = 0
     mode = m
+    speed = restoredSpeed()
     width = 8
     firstKey = 28
     index = 0
@@ -184,6 +252,7 @@ enum Sheet: String, Identifiable {
         return
       }
     }
+    if song.isEasy { width = 10 }
     if mode == .beat {
       mode = .wait
       info = "这段超出 10 个白键的范围。请选更短的乐句跟拍，或用「等我弹」分段换区。"
@@ -193,7 +262,7 @@ enum Sheet: String, Identifiable {
   func showKey() {
     guard held.isEmpty, mode != .free, let n = target else { return }
     if n.key < keysVisible[0] || n.key > keysVisible.last! {
-      let group = passage.dropFirst(index).prefix(6)
+      let group = song.notes[(firstNote + index)..<min(firstNote + index + 6, lastExclusive)]
       for size in stride(from: group.count, through: 1, by: -1) {
         if let i = fitKeys(group.prefix(size).map(\.key), width) {
           firstKey = i
@@ -302,7 +371,7 @@ enum Sheet: String, Identifiable {
       failed = false
       lastWait = now
       remember()
-      if index >= passage.count {
+      if firstNote + index >= lastExclusive {
         finish()
         return
       }
@@ -318,6 +387,7 @@ enum Sheet: String, Identifiable {
     waitHeld = false
     held = []
     lit = []
+    soundingDemoIndex = nil
     wrong = nil
     pedal = false
     audio.stop()
@@ -461,14 +531,18 @@ enum Sheet: String, Identifiable {
       if click || beat < offset { audio.click() }
     }
     if beat < offset { return }
-    let ns = passage
-    while index + 1 < ns.count && beat >= ns[index + 1].beat { index += 1 }
+    while let following = next, beat >= following.beat { index += 1 }
     if demo, let n = target {
       showKey()
-      let expected: Set<Int> = beat >= n.beat && beat < n.beat + n.length * 0.86 ? [n.key] : []
-      for k in lit.subtracting(expected) { audio.off(k) }
-      for k in expected.subtracting(lit) { audio.on(k, tone) }
-      lit = expected
+      // A timer tick can skip the short gap between two attacks of the same
+      // key. Compare score positions so a repeated pitch always retriggers.
+      let sounding = beat >= n.beat && beat < n.beat + n.length * 0.92
+      let position = sounding ? index : nil
+      guard position != soundingDemoIndex else { return }
+      for key in lit { audio.off(key) }
+      if sounding { audio.on(n.key, tone) }
+      lit = sounding ? [n.key] : []
+      soundingDemoIndex = position
     }
   }
   func replay(_ data: [PlayEvent]) {
