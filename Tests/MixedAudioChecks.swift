@@ -25,17 +25,20 @@ enum MixedAudioChecks {
   static func main() {
     check(CommandLine.arguments.count == 2, "expected the decoded exercise WAV")
     do {
-      try verify(URL(fileURLWithPath: CommandLine.arguments[1]))
+      for enhanced in [false, true] {
+        try verify(URL(fileURLWithPath: CommandLine.arguments[1]), enhanced: enhanced)
+      }
     } catch {
       check(false, "audio processing: \(error)")
     }
   }
 
-  static func verify(_ file: URL) throws {
+  static func verify(_ file: URL, enhanced: Bool) throws {
     let pcm = try AVAudioFile(forReading: file)
     check(pcm.length == 960_000 && pcm.processingFormat.channelCount == 2
       && pcm.processingFormat.sampleRate == 48_000, "expected 20 s, 48 kHz, stereo")
-    let draft = try Transcriber.analyze(url: file, start: 0, duration: 20, sourceType: .mix)
+    let draft = try Transcriber.analyze(url: file, start: 0, duration: 20, sourceType: .mix, enhanceMix: enhanced)
+    check(draft.method.contains("增强旋律") == enhanced, "unexpected analysis path: " + draft.method)
     let notes = draft.notes
     // The ±120 ms windows do not overlap. Align by onset only, never by key
     // or confidence. Unmatched detections (including duplicates) are extras.

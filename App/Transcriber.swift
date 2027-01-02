@@ -58,7 +58,7 @@ enum Transcriber {
 
   static func analyze(
     url: URL, start: Double, duration: Double, sourceType: Source = .solo,
-    progress: (@Sendable (Double) -> Void)? = nil
+    enhanceMix: Bool = true, progress: (@Sendable (Double) -> Void)? = nil
   ) throws -> PitchDraft {
     try Task.checkCancellation()
     guard start.isFinite, start >= 0, duration.isFinite, duration > 0 else { throw Problem.noAudio }
@@ -112,6 +112,12 @@ enum Transcriber {
     var beatDetector = MelodyTempo.Detector()
     let tracker = Detector(rate: hz)
     let melody = sourceType == .mix ? MelodyTracker(rate: hz) : nil
+    // Run the classic tracker alongside the optional model. Tempo is always
+    // measured on the original mix and remains available on model failure.
+    var network: PitchNetwork?
+    if melody != nil, enhanceMix, let url = Bundle.main.url(forResource: "NMP", withExtension: "mlmodelc") {
+      network = try? PitchNetwork(rate: rate, url: url)
+    }
     let size = melody?.size ?? tracker.size
     let stereo = melody != nil && format.channelCount == 2
     var side = [Float]()
@@ -156,6 +162,16 @@ enum Transcriber {
           var scale = 1 / Float(format.channelCount)
           vDSP_vsmul(p, 1, &scale, p, 1, vDSP_Length(n))
         }
+        if let active = network {
+          do {
+            try mono.withUnsafeBufferPointer {
+              try active.append(UnsafeBufferPointer(rebasing: $0[offset..<(offset+n)]))
+            }
+          } catch {
+            try Task.checkCancellation()
+            network = nil
+          }
+        }
         appendFiltered(&mono, to: &signal)
         if stereo {
           // Match the decimator delay in the centre (L+R)/2 and side (L-R)/2 channels.
@@ -199,13 +215,20 @@ enum Transcriber {
     report(0.95)
     let span = min(duration, Double(totalRead) / rate)
     let raw = segment(frames, dt: dt, duration: span)
-    let notes = melody == nil ? raw : cleanLead(raw)
+    var notes = melody == nil ? raw : cleanLead(raw)
+    var usedNetwork = false
+    if let network, let line = try? network.finish(duration: span), !line.isEmpty {
+      notes = line
+      usedNetwork = true
+    }
     try Task.checkCancellation()
     guard !notes.isEmpty else { throw Problem.noMelody }
-    let grid = melody == nil ? nil : beatDetector.grid(dt: dt)
+    let grid = melody == nil ? nil : beatDetector.grid(dt: dt, notes: notes)
     try Task.checkCancellation()
     let bpm = grid?.bpm ?? MelodyTempo.estimate(notes)
     var method = melody == nil ? "单音检测" : (stereo ? "立体声主旋律估计" : "单声道主旋律估计")
+    if usedNetwork { method = "增强旋律" }
+    else if melody != nil && enhanceMix { method += " · 已回退" }
     report(1)
     if grid == nil && notes.count < 3 { method += " · 音符过少，暂用 100 BPM" }
     return PitchDraft(notes: notes, bpm: bpm, tonic: relativeMajor(notes), method: method,

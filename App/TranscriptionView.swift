@@ -57,6 +57,7 @@ struct TranscriptionView: View {
   @ImportState private var white = false
   @ImportState private var meter = 4
   @ImportState private var sourceType: Transcriber.Source = .mix
+  @ImportState private var enhanceMix = true
   @ImportState private var density = PracticeDensity.easy
   @ImportState private var flaggedCount = 0
   @ImportState private var detailed: Song?
@@ -174,6 +175,10 @@ struct TranscriptionView: View {
         Picker("识别方式", selection: $sourceType) {
           ForEach(Transcriber.Source.allCases, id: \.self) { Text($0.rawValue).tag($0) }
         }.pickerStyle(.segmented)
+        if sourceType == .mix {
+          Toggle("增强旋律识别", isOn: $enhanceMix)
+            .accessibilityHint("根据整句旋律挑选音符。关闭后使用原来的快速识别。")
+        }
         VStack(spacing: 5) {
           ClipOverview(
             peaks: peaks, duration: duration, start: start, end: end, playhead: playhead,
@@ -215,7 +220,9 @@ struct TranscriptionView: View {
       } footer: {
         Text(
           sourceType == .mix
-            ? "默认保留原音区和节奏，过密的音会在入门谱中筛选。识别后可对照原声。伴奏、和声及间奏可能造成错音或漏音。"
+            ? (enhanceMix
+              ? "在本机按乐句挑选旋律，保留原音区和节奏。和声或伴奏可能被选中，识别后可与原声合听。"
+              : "快速识别适合旋律突出的片段。若伴奏干扰较多，可打开增强旋律识别。")
             : "适合哼唱、清唱或单音独奏。默认保留细节，可在识别后简化。")
       }.disabled(busy)
     }
@@ -248,7 +255,7 @@ struct TranscriptionView: View {
           Text("有 \(flaggedCount) 个音待核对，可能混入伴奏。建议先合听。")
             .font(.caption).foregroundStyle(Color.honey)
         }
-        PracticeStrip(song: song, index: playingIndex(song)) { index in
+        PracticeStrip(song: song, index: playingIndex(song), from: compareFrom) { index in
           if let source = song.notes[index].source {
             stop()
             if let raw = editor.rows.firstIndex(where: {
@@ -544,6 +551,7 @@ struct TranscriptionView: View {
     let offset = start
     let span = end - start
     let kind = sourceType
+    let enhanced = enhanceMix
     let id = UUID()
     ticket = id
     let update: @Sendable (Double) -> Void = { fraction in
@@ -560,7 +568,7 @@ struct TranscriptionView: View {
       }
       let worker = Task.detached(priority: .userInitiated) {
         try Transcriber.analyze(
-          url: clip.url, start: offset, duration: span, sourceType: kind, progress: update)
+          url: clip.url, start: offset, duration: span, sourceType: kind, enhanceMix: enhanced, progress: update)
       }
       do {
         let draft = try await withTaskCancellationHandler(
@@ -701,7 +709,13 @@ struct TranscriptionView: View {
 private struct PracticeStrip: View {
   let song: Song
   let index: Int?
+  let from: Double
   let select: (Int) -> Void
+  private var firstVisible: Int {
+    if let sounding = song.soundingNote(at: from) { return sounding }
+    let beat = (from - (song.sourceBeatZero ?? from)) * song.bpm / 60
+    return min(song.lowerBound(forBeat: beat), max(0, song.notes.count - 1))
+  }
   var body: some View {
     ScrollViewReader { proxy in
       ScrollView(.horizontal, showsIndicators: false) {
@@ -712,8 +726,11 @@ private struct PracticeStrip: View {
         }.padding(.vertical, 3)
       }.frame(height: 90)
         .onChange(of: index) { _, i in if let i { proxy.scrollTo(i, anchor: .center) } }
+        .onChange(of: firstVisible) { _, note in
+          if !song.notes.isEmpty { proxy.scrollTo(note, anchor: .leading) }
+        }
         .onChange(of: song.id) { _, _ in
-          if !song.notes.isEmpty { proxy.scrollTo(0, anchor: .leading) }
+          if !song.notes.isEmpty { proxy.scrollTo(firstVisible, anchor: .leading) }
         }
     }
   }

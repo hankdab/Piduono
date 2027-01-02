@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' file: 'unsafe-inline'; media-src 'self' file: blob:; connect-src 'none'">
+<title>Piduono · 入门谱试听</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at 15% 0%,#153d40,transparent 63%),#09171c;color:#f2faf7;font:16px/1.6 system-ui,-apple-system,"PingFang SC",sans-serif}main{width:min(850px,93vw);padding:40px 0}header,.row{display:flex;align-items:center;justify-content:space-between;gap:14px}header{color:#79efd0;letter-spacing:.12em;font-size:13px}header span{color:#aac6c4;font-size:12px}h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.04em;margin:22px 0 4px}p{margin:5px 0 18px;color:#abc3c3;font-size:14px}section{padding:clamp(15px,4vw,33px);border:1px solid #2b4748;border-radius:24px;background:linear-gradient(130deg,#152d30,#102126);box-shadow:0 18px 70px #040d1255}button,.file{font:inherit;cursor:pointer;appearance:none;color:#e7f4f1;background:#203a3e;border:1px solid #335054;border-radius:13px;min-height:44px;padding:8px 17px;touch-action:manipulation}button:hover,.file:hover{border-color:#74e3c3}button:focus-visible,input:focus-visible,.file:focus-within{outline:2px solid #ffd98d;outline-offset:3px}button[aria-pressed=true],#play{color:#072c2b;background:#76eac6;border-color:transparent;font-weight:600}.modes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.modes button{display:grid;align-content:center;height:73px;padding:6px;font-size:17px}.modes small{font-size:12px;opacity:.78;font-weight:400}#wave{position:relative;height:104px;margin:21px 0 0}canvas,#seek{position:absolute;inset:0;width:100%;height:100%;padding:0;margin:0}#seek{opacity:0;cursor:pointer}#wave:focus-within{outline:2px solid #ffd98d}time{color:#9cb9b9;font-size:14px;font-variant-numeric:tabular-nums}#now{color:#81ecc2;font-weight:700}#play{padding:11px 28px;min-width:110px}.transport{justify-content:center;gap:10px;margin:13px auto 3px;flex-wrap:wrap}.transport button{border-radius:30px}.segments{display:flex;gap:8px;flex-wrap:wrap}.segments button,.file{font-size:14px;padding:8px 13px}.segments button{background:#12272b}.segments span{color:#7fe0c5;font-variant-numeric:tabular-nums;margin-right:7px}h2{font-size:16px;margin:24px 0 10px}.file{position:relative;display:inline-block}.file input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}#status{color:#bcd4cf;margin:14px 0 0;font-size:14px}footer{font-size:13px;color:#99b6b7;margin-top:22px}#error{color:#ffd391}#error:empty{display:none}[hidden]{display:none!important}
+@media(max-width:565px){.modes{grid-template-columns:repeat(2,1fr)}.modes button{height:59px}main{padding:18px 0}.transport button{font-size:14px;padding:8px 11px}#play{min-width:95px;padding:9px 18px}#wave{height:70px}header{font-size:12px}header span{letter-spacing:0}.segments button{font-size:13px}}
+</style>
+<main>
+<header><strong>◒　PIDUONO</strong><span>本机试听　/　入门谱</span></header>
+<h1 id="title">旋律对比</h1>
+<p>先听一句原曲，再切换两个版本。播放位置保持不变。</p>
+<section>
+<div class="modes" id="modes">
+<button aria-pressed="false">原曲<small>原声录音</small></button>
+<button aria-pressed="false">Build 6<small id="a">原版琴声</small></button>
+<button aria-pressed="true">Build 7<small id="b">增强琴声</small></button>
+<button aria-pressed="false">合听<small>原曲 + Build 7</small></button>
+</div>
+<div id="wave"><canvas aria-hidden="true"></canvas><input type="range" aria-label="播放位置" id="seek" step=".05" value="0" min="0" max="1"></div>
+<div class="row"><time id="now">00:00</time><time id="total">–</time></div>
+<div class="row transport"><button id="back">退 5 秒</button><button id="play">▶ 播放</button><button id="loop" aria-pressed="false">循环 12 秒</button></div>
+<div id="error" role="alert"></div>
+<div id="status" aria-live="polite"></div>
+</section>
+<div id="jumps" hidden><h2>选一段试听</h2><div class="segments"></div></div>
+<div id="replace" hidden><h2>选择本机文件</h2><p>如果移动过文件，可在这里重新指定音频。</p></div>
+<footer>空格键播放或暂停，数字键 1–4 切换音轨。音频只在本机读取。</footer>
+</main>
+<script src="../build/audition.js"></script>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const cfg=window.localReview||{},buttons=Array.from(document.querySelectorAll('.modes button'));
+const tracks=buttons.slice(0,3).map(()=>new Audio());
+const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0');
+let mode=2,time=cfg.start||0,length=cfg.duration||1,playing=false,loopStart=null,playID=0;
+const weights=[[.32,0,0],[0,1,0],[0,0,1],[.19,0,.94]];
+const names=['原曲','Build 6 琴声','Build 7 琴声','原曲和 Build 7'];
+const urls=[];
+function draw(){
+ const c=$('canvas'),r=window.devicePixelRatio||1,w=c.width=Math.round(c.clientWidth*r),h=c.height=Math.round(c.clientHeight*r);
+ const g=c.getContext('2d'),p=time/length*w,v=cfg.wave||[];
+ if(loopStart!==null){g.fillStyle='#70efc226';g.fillRect(loopStart/length*w,0,12/length*w,h)}
+ for(let x=0;x<w;x+=4*r){
+  const a=Math.max(3*r,(v[Math.floor(v.length*x/w)]||.09)*(h-4*r));
+  g.fillStyle=x<=p?'#7becce':'#477276';g.fillRect(x,(h-a)/2,2.4*r,a)
+ }
+ g.fillStyle='#fff';g.fillRect(Math.min(p,w-2*r),0,1.5*r,h)
+ $('#seek').max=length;$('#seek').value=time;$('#seek').setAttribute('aria-valuetext',fmt(time));$('#now').textContent=fmt(time);$('#total').textContent=fmt(length)
+}
+function update(){
+ buttons.forEach((el,i)=>el.setAttribute('aria-pressed',i===mode));
+ tracks.forEach((a,i)=>{a.volume=weights[mode][i];a.muted=a.volume===0});
+ $('#play').textContent=playing?'Ⅱ 暂停':'▶ 播放';
+ $('#loop').setAttribute('aria-pressed',loopStart!==null);
+ $('#status').textContent=(playing?'正在播放 · ':'已选择 · ')+names[mode]+(loopStart!==null?'　'+fmt(loopStart)+' – '+fmt(Math.min(length,loopStart+12)):'')
+}
+const clock=()=>tracks[mode===3?2:mode];
+function seek(v,manual=true){
+ time=Math.min(length,Math.max(0,v));
+ if(manual&&loopStart!==null){loopStart=Math.min(time,Math.max(0,length-12));update()}
+ tracks.forEach(a=>{if(a.readyState>=1)a.currentTime=time});draw()
+}
+function stop(){if(playing)time=Math.min(length,clock().currentTime);playing=false;playID++;tracks.forEach(a=>a.pause());update();draw()}
+function start(){
+ $('#error').textContent='';
+ const unavailable=tracks.findIndex((a,i)=>weights[mode][i]&&(!a.src||a.error));
+ if(unavailable>=0){missing(unavailable);return}
+ if(time>=length-.06)seek(loopStart||0,false);
+ const id=++playID;playing=true;update();
+ tracks.forEach((a,i)=>{
+  if(!a.src||a.error)return;
+  if(Math.abs(a.currentTime-time)>.04)a.currentTime=time;
+  a.play().catch(()=>{if(id===playID&&weights[mode][i])missing(i)})
+ })
+}
+function missing(i){stop();$('#replace').hidden=false;$('#error').textContent='无法播放'+names[i]+'，请重新选择这个文件。'}
+function select(i){
+ const current=playing?clock().currentTime:time;
+ mode=i;time=current;update();
+ if(playing){tracks.forEach(a=>{if(a.readyState>=1&&Math.abs(a.currentTime-time)>.045)a.currentTime=time});if(tracks.some((a,k)=>weights[i][k]&&a.paused))start()}
+}
+tracks.forEach((a,i)=>{
+ const label=document.createElement('label'),input=document.createElement('input');label.className='file';label.textContent=names[i];input.type='file';input.accept='audio/*';label.append(input);$('#replace').append(label);
+ input.onchange=()=>{const f=input.files[0];if(!f)return;stop();if(urls[i])URL.revokeObjectURL(urls[i]);a.src=urls[i]=URL.createObjectURL(f);$('#error').textContent=''};
+ a.preload='auto';a.onerror=()=>{$('#replace').hidden=false};
+ a.onloadedmetadata=()=>{if(!cfg.duration&&Number.isFinite(a.duration))length=Math.max(length,a.duration);a.currentTime=Math.min(time,a.duration);draw()};
+ a.onended=()=>{if(a===clock()&&playing){if(loopStart!==null){seek(loopStart,false);start()}else stop()}};
+ if(cfg.files)a.src=cfg.files[i];else $('#replace').hidden=false;
+});
+if(cfg.title)$('#title').textContent=cfg.title;
+if(cfg.counts){$('#a').textContent=cfg.counts[0]+' 音 · 原版';$('#b').textContent=cfg.counts[1]+' 音 · 增强'}
+for(const [at,title] of cfg.sections||[]){
+ const b=document.createElement('button'),t=document.createElement('span');t.textContent=fmt(at);b.append(t,title);
+ b.onclick=()=>{seek(at);if(!playing)start()};$('.segments').append(b);$('#jumps').hidden=false
+}
+buttons.forEach((b,i)=>b.onclick=()=>select(i));
+$('#play').onclick=()=>playing?stop():start();$('#back').onclick=()=>seek(time-5);
+$('#loop').onclick=()=>{loopStart=loopStart===null?Math.min(time,Math.max(0,length-12)):null;update();draw()};
+$('#seek').oninput=e=>seek(+e.target.value);
+document.addEventListener('keydown',e=>{
+ if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing||e.target.matches('input[type=file]'))return;
+ if(/^[1-4]$/.test(e.key)){select(+e.key-1);return}
+ if(e.code==='Space'&&!e.target.matches('button,input')){e.preventDefault();$('#play').click()}
+});
+window.addEventListener('resize',draw);
+setInterval(()=>{if(!playing||clock().seeking)return;time=Math.min(length,clock().currentTime);
+ if(loopStart!==null&&time>=loopStart+12){seek(loopStart,false);return}
+ if(mode===3&&!tracks[0].seeking&&Math.abs(tracks[0].currentTime-time)>.075)tracks[0].currentTime=time;draw()
+},90);
+update();draw()
+</script></html>

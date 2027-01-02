@@ -5,6 +5,20 @@ struct AboutSection: View {
     Section("关于 Piduono") {
       NavigationLink("隐私政策") { PrivacyNotice() }
       Link("使用帮助", destination: URL(string: "https://github.com/hankdab/Piduono/blob/main/docs/support.md")!)
+      NavigationLink("增强识谱 · Basic Pitch") {
+        ScrollView {
+          VStack(alignment: .leading, spacing: 16) {
+            Text("增强识谱在本机使用 Spotify 的 Basic Pitch 模型检测音高和起音。模型保留原许可。")
+            Link("Basic Pitch · Spotify", destination: URL(string: "https://github.com/spotify/basic-pitch")!)
+            ForEach(["BasicPitch-NOTICE", "BasicPitch-LICENSE"], id: \.self) { name in
+              if let file = Bundle.main.url(forResource: name, withExtension: "txt"),
+                 let text = try? String(contentsOf: file, encoding: .utf8) {
+                Text(verbatim: text).font(.callout).textSelection(.enabled)
+              }
+            }
+          }.padding()
+        }.navigationTitle("Basic Pitch")
+      }
       NavigationLink("软件许可 · MITNC-1.0") {
         ScrollView {
           if let file = Bundle.main.url(forResource: "LICENSE", withExtension: nil),

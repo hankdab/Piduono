@@ -134,7 +134,7 @@ extension MelodyTempo {
     }
 
     /// Phase is a pulse in the first period of this selection, not a bar downbeat.
-    func grid(dt: Double) -> (bpm: Double, phase: Double)? {
+    func grid(dt: Double, notes: [HeardNote]) -> (bpm: Double, phase: Double)? {
       guard (0.005...0.02).contains(dt), Double(flux.count) * dt >= 5 else { return nil }
       let mean = flux.reduce(0, +) / Double(flux.count)
       guard mean > 0.001 else { return nil }
@@ -151,7 +151,8 @@ extension MelodyTempo {
         for i in lag..<centered.count { sum += centered[i] * centered[i - lag] }
         ac[lag] = sum / power
       }
-      var best = 0.0, tempo = 0.0
+      var best = 0.0, bestTick = 0
+      var scores = [Double](repeating: 0, count: 2001)
       for tick in 500...2000 {
         let period = 600 / (Double(tick) * dt)
         var score = 0.0, count = 0
@@ -164,12 +165,27 @@ extension MelodyTempo {
         }
         guard count >= 3 else { continue }
         score /= Double(count)
+        scores[tick] = score
         if score > best {
           best = score
-          tempo = Double(tick) / 10
+          bestTick = tick
         }
       }
       guard best >= 0.12 else { return nil }
+      // Alternating accents can make a long loop favour every second beat.
+      // Break only close ties, and only when most melodic attacks independently
+      // mark the faster pulse. Keep the slow grid for sparse or irregular leads.
+      if bestTick <= 1000, notes.count >= 24, scores[2 * bestTick] >= best * 0.93 {
+        let fastPeriod = 300 / Double(bestTick)
+        var aligned = 0
+        for (a, b) in zip(notes, notes.dropFirst()) {
+          if abs(b.start - a.start - fastPeriod) < fastPeriod * 0.12 { aligned += 1 }
+        }
+        if Double(aligned) >= 0.6 * Double(notes.count - 1) {
+          bestTick *= 2
+        }
+      }
+      let tempo = Double(bestTick) / 10
 
       // Refine across the entire clip. Even a small period error would
       // otherwise accumulate into a displaced grid on a long recording.
