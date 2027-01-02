@@ -21,23 +21,28 @@
 		52DEB4DAB59EECB2AB7DED9C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 53CF1A0249ECD999388D7C0E /* PrivacyInfo.xcprivacy */; };
 		5F86054D0AA7F7F791E80C15 /* Take.swift in Sources */ = {isa = PBXBuildFile; fileRef = D42AC1D7FC855E42C41C0CA3 /* Take.swift */; };
 		66942017D5BB5276C09E2006 /* MelodyPath.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAB2E270A2F1D79F4A7D9ABC /* MelodyPath.swift */; };
+		72ECE97D7A1FE595B8FBA4CB /* Spleeter-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = FC3D2500EE867C1EE6CF5C23 /* Spleeter-LICENSE.txt */; };
 		734808B997A701398D1B1C70 /* MelodyTempo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23B4609A3083419591C17E45 /* MelodyTempo.swift */; };
 		75A2BC57AEE54F662962E687 /* MelodyTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF014CF644B2222986113B19 /* MelodyTracker.swift */; };
 		794D06CA46FA500A57ED832A /* LibraryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B6C96A8482DB3F6C5405E08 /* LibraryViews.swift */; };
 		86AEF2C9F341E57022552CD4 /* BasicPitch-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 2B94AE713FB7F74F90968D79 /* BasicPitch-LICENSE.txt */; };
+		9728E1C8F75146BCE4F69F3C /* WanChang-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 134A0F1E8D45CDC42A8DAD4C /* WanChang-LICENSE.txt */; };
 		9CF50762A6D532816BCB85A1 /* NMP.mlpackage in Sources */ = {isa = PBXBuildFile; fileRef = 815E625E9FF08242110065BD /* NMP.mlpackage */; };
 		A0E528FECF9C6F469F004EB3 /* ClipOverview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A063931C9151899CB87C6744 /* ClipOverview.swift */; };
 		AE059A45F98A323CAC29616A /* Keyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7342BACE36E649F6A5255DAD /* Keyboard.swift */; };
 		B11D81AD1A75E77738424313 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79065CE80CD4EEBCAB609E92 /* Studio.swift */; };
 		B610BC0DF56DC39F52BE0C46 /* duoprobe.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = AC2920D422F39FF0EE4CF9B7 /* duoprobe.mp3 */; };
+		CA4777452741EA363E1D561E /* VocalSeparator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 933EA8067AB6BCC6773DAFBF /* VocalSeparator.swift */; };
 		CDABC0D3E69354D76F8C7D79 /* Transcriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = D32855B9DE5792A43B9FE537 /* Transcriber.swift */; };
 		D637A6E22D8B4C2268642500 /* BasicPitch-NOTICE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 6EACF75294A053F87ED04DAF /* BasicPitch-NOTICE.txt */; };
+		ED84799D99434B5B9AA4FE87 /* Stems-NOTICE.txt in Resources */ = {isa = PBXBuildFile; fileRef = B188FCC3B739170CF5291196 /* Stems-NOTICE.txt */; };
 		F2587D8ECAFE73597207199D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CED7DBBEF963A6002D6AB284 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		09282DC0CF900ADA5C6CFD2F /* Probe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Probe.swift; sourceTree = "<group>"; };
 		0DB122BF93BD17DFCD37AB8D /* TranscriptionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptionView.swift; sourceTree = "<group>"; };
+		134A0F1E8D45CDC42A8DAD4C /* WanChang-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "WanChang-LICENSE.txt"; sourceTree = "<group>"; };
 		1BA5C737A1E418A59213EA03 /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
 		1C10E82242A563380B82A050 /* PianoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PianoApp.swift; sourceTree = "<group>"; };
 		23B4609A3083419591C17E45 /* MelodyTempo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MelodyTempo.swift; sourceTree = "<group>"; };
@@ -55,14 +60,17 @@
 		79065CE80CD4EEBCAB609E92 /* Studio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Studio.swift; sourceTree = "<group>"; };
 		7F3313E05B40124BDF37ECD4 /* Audio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Audio.swift; sourceTree = "<group>"; };
 		815E625E9FF08242110065BD /* NMP.mlpackage */ = {isa = PBXFileReference; path = NMP.mlpackage; sourceTree = "<group>"; };
+		933EA8067AB6BCC6773DAFBF /* VocalSeparator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VocalSeparator.swift; sourceTree = "<group>"; };
 		A063931C9151899CB87C6744 /* ClipOverview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipOverview.swift; sourceTree = "<group>"; };
 		AC2920D422F39FF0EE4CF9B7 /* duoprobe.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = duoprobe.mp3; sourceTree = "<group>"; };
+		B188FCC3B739170CF5291196 /* Stems-NOTICE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Stems-NOTICE.txt"; sourceTree = "<group>"; };
 		BF014CF644B2222986113B19 /* MelodyTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MelodyTracker.swift; sourceTree = "<group>"; };
 		C52868DAFDE8F3DB663E3453 /* 伴奏练习.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "伴奏练习.mp3"; sourceTree = "<group>"; };
 		CED7DBBEF963A6002D6AB284 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D32855B9DE5792A43B9FE537 /* Transcriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Transcriber.swift; sourceTree = "<group>"; };
 		D42AC1D7FC855E42C41C0CA3 /* Take.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Take.swift; sourceTree = "<group>"; };
 		DAB2E270A2F1D79F4A7D9ABC /* MelodyPath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MelodyPath.swift; sourceTree = "<group>"; };
+		FC3D2500EE867C1EE6CF5C23 /* Spleeter-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Spleeter-LICENSE.txt"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -91,6 +99,7 @@
 				D42AC1D7FC855E42C41C0CA3 /* Take.swift */,
 				D32855B9DE5792A43B9FE537 /* Transcriber.swift */,
 				0DB122BF93BD17DFCD37AB8D /* TranscriptionView.swift */,
+				933EA8067AB6BCC6773DAFBF /* VocalSeparator.swift */,
 				9C1457EC27E4F6BE9FD71167 /* ThirdParty */,
 			);
 			path = App;
@@ -110,6 +119,9 @@
 				2B94AE713FB7F74F90968D79 /* BasicPitch-LICENSE.txt */,
 				6EACF75294A053F87ED04DAF /* BasicPitch-NOTICE.txt */,
 				815E625E9FF08242110065BD /* NMP.mlpackage */,
+				FC3D2500EE867C1EE6CF5C23 /* Spleeter-LICENSE.txt */,
+				B188FCC3B739170CF5291196 /* Stems-NOTICE.txt */,
+				134A0F1E8D45CDC42A8DAD4C /* WanChang-LICENSE.txt */,
 			);
 			path = ThirdParty;
 			sourceTree = "<group>";
@@ -130,6 +142,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 9115C2A219F5E37B4DA9F071 /* Build configuration list for PBXNativeTarget "Piduono" */;
 			buildPhases = (
+				98B6B838347A1034A0BD732B /* Assemble Spleeter model */,
 				AB8C5994172DD6A4F4384065 /* Sources */,
 				1D5820615A3D17616AE1E386 /* Resources */,
 			);
@@ -187,12 +200,43 @@
 				D637A6E22D8B4C2268642500 /* BasicPitch-NOTICE.txt in Resources */,
 				285F44E30F1C3BCD8B90468B /* LICENSE in Resources */,
 				52DEB4DAB59EECB2AB7DED9C /* PrivacyInfo.xcprivacy in Resources */,
+				72ECE97D7A1FE595B8FBA4CB /* Spleeter-LICENSE.txt in Resources */,
+				ED84799D99434B5B9AA4FE87 /* Stems-NOTICE.txt in Resources */,
+				9728E1C8F75146BCE4F69F3C /* WanChang-LICENSE.txt in Resources */,
 				B610BC0DF56DC39F52BE0C46 /* duoprobe.mp3 in Resources */,
 				0ECC5C08B013D74E3A390BCB /* 伴奏练习.mp3 in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		98B6B838347A1034A0BD732B /* Assemble Spleeter model */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Scripts/assemble-stems.sh",
+				"$(SRCROOT)/Models/Stems/00.part",
+				"$(SRCROOT)/Models/Stems/01.part",
+				"$(SRCROOT)/Models/Stems/02.part",
+				"$(SRCROOT)/Models/Stems/03.part",
+			);
+			name = "Assemble Spleeter model";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/Stems.mlmodel",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Stems.mlmodelc",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\n/bin/sh \"$SRCROOT/Scripts/assemble-stems.sh\" \"$DERIVED_FILE_DIR\"\n/usr/bin/xcrun coremlc compile \"$DERIVED_FILE_DIR/Stems.mlmodel\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\" --platform iOS --deployment-target \"$IPHONEOS_DEPLOYMENT_TARGET\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		AB8C5994172DD6A4F4384065 /* Sources */ = {
@@ -218,6 +262,7 @@
 				5F86054D0AA7F7F791E80C15 /* Take.swift in Sources */,
 				CDABC0D3E69354D76F8C7D79 /* Transcriber.swift in Sources */,
 				1CD11105B48CCB0592AC7E5C /* TranscriptionView.swift in Sources */,
+				CA4777452741EA363E1D561E /* VocalSeparator.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -287,7 +332,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -357,7 +402,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;

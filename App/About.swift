@@ -19,6 +19,21 @@ struct AboutSection: View {
           }.padding()
         }.navigationTitle("Basic Pitch")
       }
+      NavigationLink("人声分离 · Spleeter") {
+        ScrollView {
+          VStack(alignment: .leading, spacing: 16) {
+            Text("在本机使用 Deezer 的 Spleeter 双轨模型分离歌声。Core ML 模型由 WanChang 项目转换。")
+            Link("Spleeter · Deezer", destination: URL(string: "https://github.com/deezer/spleeter")!)
+            Link("WanChang", destination: URL(string: "https://github.com/cattenbox/WanChang")!)
+            ForEach(["Stems-NOTICE", "Spleeter-LICENSE", "WanChang-LICENSE"], id: \.self) { name in
+              if let file = Bundle.main.url(forResource: name, withExtension: "txt"),
+                 let text = try? String(contentsOf: file, encoding: .utf8) {
+                Text(verbatim: text).font(.callout).textSelection(.enabled)
+              }
+            }
+          }.padding()
+        }.navigationTitle("Spleeter")
+      }
       NavigationLink("软件许可 · MITNC-1.0") {
         ScrollView {
           if let file = Bundle.main.url(forResource: "LICENSE", withExtension: nil),
@@ -38,7 +53,7 @@ private struct PrivacyNotice: View {
     List {
       Section("本机处理") {
         Text("无需账号。Piduono 在本机完成转谱、练习评分和演奏回放，不使用麦克风，不含广告或第三方分析，不跟踪你，也不会自动上传练习数据。")
-        Text("应用会临时复制你从「文件」选择的整份音频，用于试听和识别选段。释放文件时会尝试删除临时副本。导出文件也会临时保存，系统可能清理这些文件。")
+        Text("应用会临时复制你从「文件」选择的整份音频，用于试听和识别选段。开启人声分离时会额外生成选段的临时人声音轨。释放文件时会尝试删除这些临时文件。导出文件也会临时保存，系统可能清理这些文件。")
       }
       Section("保存与删除") {
         Text("设备会保留曲谱、演奏事件、练习报告、进度和音色等设置。系统计时信息用于计算节拍和演奏间隔。")

@@ -22,7 +22,10 @@ final class PitchNetwork {
   private var committed = [HeardNote]()
   private var committedUntil = 0.0
 
-  init(rate: Double, url: URL) throws {
+  private let guide: VocalGuide?
+
+  init(rate: Double, url: URL, guide: VocalGuide? = nil) throws {
+    self.guide = guide
     resampler = PitchResampler(rate: rate, target: Self.sampleRate)
     let config = MLModelConfiguration()
     config.computeUnits = .cpuOnly
@@ -65,6 +68,14 @@ final class PitchNetwork {
   private func predict(count: Int) throws {
     try Task.checkCancellation()
     try autoreleasepool {
+      // A long instrumental break can produce an all-zero vocal window.
+      // Basic Pitch normalizes by signal level and can return NaNs here.
+      // Represent silence explicitly, preserving the shared frame clock.
+      if !buffer.prefix(Self.window).contains(where: { abs($0) > 1e-7 }) {
+        notes.append(contentsOf: repeatElement(0, count: count * 88))
+        onsets.append(contentsOf: repeatElement(0, count: count * 88))
+        return
+      }
       input.withUnsafeMutableBytes { bytes, strides in
         let destination = bytes.bindMemory(to: Float.self)
         for i in 0..<Self.window { destination[i * strides[1]] = buffer[i] }
@@ -76,9 +87,12 @@ final class PitchNetwork {
     // Re-anchor each window. The 43,844-sample input isn't an exact
     // multiple of 256; a single global frame clock drifts over a full song.
     for frame in 0..<count {
-      times.append(Double(windowStart + frame * 256) / Self.sampleRate)
+      let time = Double(windowStart + frame * 256) / Self.sampleRate
+      times.append(time)
+      guide?.refine(time: time, notes: &notes, offset: notes.count - (count - frame) * 88)
     }
     windowStart += Self.hop
+    guide?.discard(before: Double(windowStart) / Self.sampleRate)
     if times.count >= 142 * 180 { try decode(final: false) }
   }
 
@@ -110,7 +124,7 @@ final class PitchNetwork {
   private func decode(final: Bool) throws {
     guard let last = times.last else { return }
     let cutoff = final ? Double.infinity : last - 8
-    let sequence = try MelodyPath.decode(times: times, notes: notes, onsets: onsets)
+    let sequence = try MelodyPath.decode(times: times, notes: notes, onsets: onsets, vocal: guide != nil)
     for var n in sequence where n.start + n.length > committedUntil && n.start < cutoff {
       let end = min(n.start + n.length, cutoff)
       n.start = max(n.start, committedUntil)
@@ -135,7 +149,7 @@ final class PitchNetwork {
 
 /// A windowed sinc interpolator with an absolute output clock. Keeps filter
 /// history across AVAudioFile blocks, including when the input rate is 48 kHz.
-private final class PitchResampler {
+final class PitchResampler {
   private let ratio: Double
   private let radius: Int
   private let taps: [[Float]]

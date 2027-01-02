@@ -1,0 +1,9 @@
+Stems.mlmodel
+Source https://github.com/cattenbox/WanChang/blob/522ce73f8d7f56ed5766edb7017dd4a747f708c5/Models/Stems.mlmodel
+SHA-256 bc9f44d76266282df63c544b0bd5a6cad1e92a14d7655cfe5b3782c7f02046d9
+Git blob 8c8ed42ea1f4f110523ffc830ac2180a96400d9a
+Provenance https://github.com/cattenbox/WanChang/blob/522ce73f8d7f56ed5766edb7017dd4a747f708c5/docs/live.md
+Conversion https://github.com/cattenbox/WanChang/blob/522ce73f8d7f56ed5766edb7017dd4a747f708c5/script/convert_stems.py
+Model Deezer Spleeter 2stems v1.4.0 (MIT)
+Conversion WanChang contributors (MIT)
+No audio samples or code from WanChang are included here.

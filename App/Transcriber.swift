@@ -15,16 +15,19 @@ struct PitchDraft {
   var tonic: Int  // Pitch class of jianpu 1. For minor use the relative major.
   var method: String
   var beatPhase: Double? = nil
+  var vocalPreview: VocalPreview? = nil
 }
 
 /// Both paths produce one melody, never a full polyphonic transcription.
 enum Transcriber {
   enum Problem: LocalizedError {
-    case noAudio, noMelody
+    case noAudio, noMelody, separation, noVoice
     var errorDescription: String? {
       switch self {
       case .noAudio: return "无法读取所选音频，请换用可播放的本地音乐文件。"
       case .noMelody: return "没有找到稳定的旋律。请试试人声更清楚的片段，或切换识别方式。"
+      case .separation: return "人声分离未完成。请缩短选段或关闭人声分离后重试。"
+      case .noVoice: return "这个选段没有识别到稳定的歌声。请换到演唱部分，或关闭人声分离识别乐器。"
       }
     }
   }
@@ -58,7 +61,8 @@ enum Transcriber {
 
   static func analyze(
     url: URL, start: Double, duration: Double, sourceType: Source = .solo,
-    enhanceMix: Bool = true, progress: (@Sendable (Double) -> Void)? = nil
+    enhanceMix: Bool = true, separateVocals: Bool = false,
+    progress: (@Sendable (Double) -> Void)? = nil
   ) throws -> PitchDraft {
     try Task.checkCancellation()
     guard start.isFinite, start >= 0, duration.isFinite, duration > 0 else { throw Problem.noAudio }
@@ -112,14 +116,24 @@ enum Transcriber {
     var beatDetector = MelodyTempo.Detector()
     let tracker = Detector(rate: hz)
     let melody = sourceType == .mix ? MelodyTracker(rate: hz) : nil
-    // Run the classic tracker alongside the optional model. Tempo is always
-    // measured on the original mix and remains available on model failure.
+    // Keep the beat detector on the unmodified mix. In vocal mode never
+    // substitute an instrumental melody if the singer is silent.
+    let vocals = melody != nil && enhanceMix && separateVocals
+    let separator: VocalSeparator?
+    if vocals {
+      guard format.channelCount <= 2,
+        let url = Bundle.main.url(forResource: "Stems", withExtension: "mlmodelc"),
+        let processor = try? VocalSeparator(rate: rate, modelURL: url)
+      else { throw Problem.separation }
+      separator = processor
+    } else { separator = nil }
     var network: PitchNetwork?
     if melody != nil, enhanceMix, let url = Bundle.main.url(forResource: "NMP", withExtension: "mlmodelc") {
-      network = try? PitchNetwork(rate: rate, url: url)
+      network = try? PitchNetwork(rate: vocals ? VocalSeparator.rate : rate, url: url, guide: separator?.guide)
     }
+    if vocals && network == nil { throw Problem.separation }
     let size = melody?.size ?? tracker.size
-    let stereo = melody != nil && format.channelCount == 2
+    let stereo = !vocals && melody != nil && format.channelCount == 2
     var side = [Float]()
     var sideSignal = [Float]()
     let stride = max(1, Int((hz * 0.010).rounded()))
@@ -164,11 +178,18 @@ enum Transcriber {
         }
         if let active = network {
           do {
-            try mono.withUnsafeBufferPointer {
-              try active.append(UnsafeBufferPointer(rebasing: $0[offset..<(offset+n)]))
+            if let separator {
+              let left = UnsafeBufferPointer(start: input[0], count: n)
+              let right = UnsafeBufferPointer(start: input[Int(format.channelCount)-1], count: n)
+              try separator.append(left, right) { try $0.withUnsafeBufferPointer(active.append) }
+            } else {
+              try mono.withUnsafeBufferPointer {
+                try active.append(UnsafeBufferPointer(rebasing: $0[offset..<(offset+n)]))
+              }
             }
           } catch {
             try Task.checkCancellation()
+            if vocals { throw Problem.separation }
             network = nil
           }
         }
@@ -193,7 +214,7 @@ enum Transcriber {
             let mid = buf.baseAddress! + cursor
             if let melody {
               let lateral = stereo ? difference.baseAddress! + cursor : nil
-              frames.append(melody.measure(mid, side: lateral))
+              if !vocals { frames.append(melody.measure(mid, side: lateral)) }
               beatDetector.append(mid, size: size)
             } else {
               frames.append(tracker.measure(mid))
@@ -207,7 +228,14 @@ enum Transcriber {
       report(0.90 * (1 - Double(unread) / framesToDecode))
     }
     try Task.checkCancellation()
-    if let melody {
+    if let separator, let network {
+      do {
+        try separator.finish { try $0.withUnsafeBufferPointer(network.append) }
+      } catch {
+        try Task.checkCancellation()
+        throw Problem.separation
+      }
+    } else if let melody {
       guard !frames.isEmpty else { throw Problem.noMelody }
       frames = melody.finish(frames, dt: dt)
       try Task.checkCancellation()
@@ -217,22 +245,30 @@ enum Transcriber {
     let raw = segment(frames, dt: dt, duration: span)
     var notes = melody == nil ? raw : cleanLead(raw)
     var usedNetwork = false
-    if let network, let line = try? network.finish(duration: span), !line.isEmpty {
-      notes = line
-      usedNetwork = true
+    if let network {
+      if let line = try? network.finish(duration: span) {
+        if !line.isEmpty {
+          notes = line
+          usedNetwork = true
+        }
+      } else if vocals {
+        try Task.checkCancellation()
+        throw Problem.separation
+      }
     }
     try Task.checkCancellation()
+    if vocals && notes.isEmpty { throw Problem.noVoice }
     guard !notes.isEmpty else { throw Problem.noMelody }
     let grid = melody == nil ? nil : beatDetector.grid(dt: dt, notes: notes)
     try Task.checkCancellation()
     let bpm = grid?.bpm ?? MelodyTempo.estimate(notes)
     var method = melody == nil ? "单音检测" : (stereo ? "立体声主旋律估计" : "单声道主旋律估计")
-    if usedNetwork { method = "增强旋律" }
+    if usedNetwork { method = vocals ? "人声分离" : "增强旋律" }
     else if melody != nil && enhanceMix { method += " · 已回退" }
     report(1)
     if grid == nil && notes.count < 3 { method += " · 音符过少，暂用 100 BPM" }
     return PitchDraft(notes: notes, bpm: bpm, tonic: relativeMajor(notes), method: method,
-                      beatPhase: grid?.phase)
+                      beatPhase: grid?.phase, vocalPreview: separator?.preview)
   }
 
   // Rejoin a sustained note across a brief masked region, not across separate attacks.

@@ -11,7 +11,7 @@ enum MelodyPath {
   private static let offset = low - 21
   private static let minimum = 0.095
 
-  static func decode(times: [Double], notes: [Float], onsets: [Float]) throws -> [HeardNote] {
+  static func decode(times: [Double], notes: [Float], onsets: [Float], vocal: Bool = false) throws -> [HeardNote] {
     try Task.checkCancellation()
     let n = times.count
     // Bound the working set even for malformed model output. Five minutes
@@ -40,8 +40,8 @@ enum MelodyPath {
     let dt = 0.5 * (hops[(n - 2) / 2] + hops[(n - 1) / 2])
     guard dt >= 0.0001, dt <= 1 else { throw Problem.invalidFrames }
     let smooth = try average(notes, columns: bins, radius: radius(0.026, dt))
-    let analysis = try evidence(smooth, count: n, dt: dt)
-    let path = try track(smooth, onsets: onsets, analysis: analysis, count: n, dt: dt)
+    let analysis = try evidence(smooth, count: n, dt: dt, vocal: vocal)
+    let path = try track(smooth, onsets: onsets, analysis: analysis, count: n, dt: dt, vocal: vocal)
     return try events(
       path, times: times + [times[n - 1] + dt], smooth: smooth,
       onsets: onsets, typical: analysis.typical, dt: dt)
@@ -82,7 +82,7 @@ enum MelodyPath {
     var typical: Float
   }
 
-  private static func evidence(_ smooth: [Float], count: Int, dt: Double) throws -> Evidence {
+  private static func evidence(_ smooth: [Float], count: Int, dt: Double, vocal: Bool) throws -> Evidence {
     var adjusted = [Float](repeating: 0, count: count * width)
     var delta = [Float](repeating: 0, count: count)
     var peaks = delta
@@ -99,7 +99,7 @@ enum MelodyPath {
         var penalty = 0.13 * clamp((smooth[index - 12] - related) * 3)
         if j + offset >= 19 { penalty += 0.08 * clamp((smooth[index - 19] - related) * 3) }
         if j + offset >= 24 { penalty += 0.045 * clamp((smooth[index - 24] - related) * 3) }
-        let value = p - penalty - 0.09 * Float(max(0, 48 - low - j))
+        let value = p - penalty - 0.09 * Float(max(0, (vocal ? 44 : 48) - low - j))
         adjusted[i * width + j] = value
         if j + low < 52 {
           lower = max(lower, value)
@@ -113,12 +113,14 @@ enum MelodyPath {
     peaks.sort()
     let position = Double(count - 1) * 0.8
     let index = Int(position)
-    let typical = peaks[index] + Float(position - Double(index)) * (peaks[index + 1] - peaks[index])
+    var typical = peaks[index] + Float(position - Double(index)) * (peaks[index + 1] - peaks[index])
+    if vocal { typical = min(typical, 0.7) }
     let lean = try average(delta, columns: 1, radius: radius(4, dt))
     var raw = [Float](repeating: 0, count: adjusted.count)
     for i in 0..<count {
       if i % 256 == 0 { try Task.checkCancellation() }
-      let bassBias = 0.03 - 0.036 * clamp((lean[i] + 0.1) / 0.1)
+      let bias: Float = vocal ? 0.006 : 0.03
+      let bassBias = bias - (bias + 0.006) * clamp((lean[i] + 0.1) / 0.1)
       for j in 0..<width {
         let key = j + low
         let b = i * width + j
@@ -143,7 +145,7 @@ enum MelodyPath {
         strongest = max(strongest, sum)
       }
       for j in 0..<width {
-        adjusted[base + j] -= floor + 0.17 * (1 - region[j] / strongest)
+        adjusted[base + j] -= floor + (vocal ? 0.21 : 0.17) * (1 - region[j] / strongest)
       }
     }
     return Evidence(adjusted: adjusted, typical: typical)
@@ -190,7 +192,7 @@ enum MelodyPath {
   /// one byte per predecessor, keeping the two rows of scores in memory.
   private static func track(
     _ smooth: [Float], onsets: [Float], analysis: Evidence,
-    count: Int, dt: Double
+    count: Int, dt: Double, vocal: Bool
   ) throws -> [Int] {
     let states = width + 1
     var cost = [Float](repeating: 0, count: states * states)
@@ -198,10 +200,10 @@ enum MelodyPath {
       for k in 0..<width where k != j {
         let d = abs(k - j)
         let change = Float(1.15 + min(1.6, Double(d) * 0.115))
-        cost[j * states + k] = change + 0.4 * Float(min(5, max(0, d - 5)))
+        cost[j * states + k] = change + (vocal ? 0.55 : 0.4) * Float(min(5, max(0, d - 5)))
       }
-      cost[j * states + width] = 1.52
-      cost[width * states + j] = 1.497
+      cost[j * states + width] = vocal ? 1.8 : 1.52
+      cost[width * states + j] = vocal ? 1.8 : 1.497
     }
     var bed = Window(feature: .bed, radius: radius(1.3, dt))
     var recent = Window(feature: .motion, radius: radius(0.09, dt))

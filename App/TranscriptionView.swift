@@ -33,6 +33,16 @@ private final class ImportedClip: @unchecked Sendable {
 
 private typealias ImportState<Value> = SwiftUI.State<Value>
 
+/// Keep the temporary source alive for as long as the player can seek in it.
+private struct VocalTrack {
+  let preview: VocalPreview
+  let audio: AVAudioPlayer
+  init(_ preview: VocalPreview) throws {
+    self.preview = preview
+    audio = try AVAudioPlayer(contentsOf: preview.url)
+  }
+}
+
 @MainActor
 struct TranscriptionView: View {
   @ObservedObject var s: Studio
@@ -47,7 +57,8 @@ struct TranscriptionView: View {
   @ImportState private var errorText = ""
   @ImportState private var job: Task<Void, Never>?
   @ImportState private var playerStop: Task<Void, Never>?
-  @ImportState private var playing = false
+  @ImportState private var activeAudio: Audition?
+  @ImportState private var vocalTrack: VocalTrack?
   @ImportState private var title = ""
   @ImportState private var tonic = 0
   @ImportState private var bpm = 100.0
@@ -58,6 +69,8 @@ struct TranscriptionView: View {
   @ImportState private var meter = 4
   @ImportState private var sourceType: Transcriber.Source = .mix
   @ImportState private var enhanceMix = true
+  @ImportState private var separateVocals = false
+  private var useVocals: Bool { sourceType == .mix && enhanceMix && separateVocals }
   @ImportState private var density = PracticeDensity.easy
   @ImportState private var flaggedCount = 0
   @ImportState private var detailed: Song?
@@ -71,7 +84,6 @@ struct TranscriptionView: View {
   @ImportState private var editingNotes = false
   @ImportState private var previewOrigin: Double?
   @ImportState private var compareFrom = 0.0
-  @ImportState private var overlaying = false
   @ImportState private var wholeComparison = false
   private var comparisonLength: Double { wholeComparison ? end - start : 12 }
   @ImportState private var hasExample = false
@@ -94,7 +106,7 @@ struct TranscriptionView: View {
             if let progress {
               ProgressView(value: progress) {
                 HStack {
-                  Text("正在识别旋律")
+                  Text(useVocals ? "正在分离人声并识谱" : "正在识别旋律")
                   Spacer()
                   Text(progress, format: .percent.precision(.fractionLength(0))).monospacedDigit()
                 }
@@ -178,6 +190,15 @@ struct TranscriptionView: View {
         if sourceType == .mix {
           Toggle("增强旋律识别", isOn: $enhanceMix)
             .accessibilityHint("根据整句旋律挑选音符。关闭后使用原来的快速识别。")
+          if enhanceMix {
+            Toggle(isOn: $separateVocals) {
+              VStack(alignment: .leading, spacing: 3) {
+                Text("人声分离")
+                Text("先压低伴奏再识别歌声。纯音乐请关闭。")
+                  .font(.caption).foregroundStyle(Color.fog)
+              }
+            }
+          }
         }
         VStack(spacing: 5) {
           ClipOverview(
@@ -192,7 +213,7 @@ struct TranscriptionView: View {
           }.font(.caption.monospacedDigit())
         }
         HStack {
-          Button(playing ? "停止" : "试听选段") { listen(start, end) }
+          Button(activeAudio == .source ? "停止" : "试听选段") { listen(start, end) }
           Spacer()
           Button("选 30 秒") {
             let a = min(start, max(0, duration - 30))
@@ -218,12 +239,15 @@ struct TranscriptionView: View {
       } header: {
         Text("拖动两端选段，拖动中间平移")
       } footer: {
-        Text(
-          sourceType == .mix
-            ? (enhanceMix
-              ? "在本机按乐句挑选旋律，保留原音区和节奏。和声或伴奏可能被选中，识别后可与原声合听。"
-              : "快速识别适合旋律突出的片段。若伴奏干扰较多，可打开增强旋律识别。")
-            : "适合哼唱、清唱或单音独奏。默认保留细节，可在识别后简化。")
+        if useVocals {
+          Text("在本机处理，耗时会更长。分离后可能仍有伴奏，可先选 30 秒试听。")
+        } else if sourceType == .solo {
+          Text("适合哼唱、清唱或单音独奏。默认保留细节，可在识别后简化。")
+        } else if enhanceMix {
+          Text("在本机按乐句挑选旋律，保留原音区和节奏。和声或伴奏可能被选中，识别后可与原声合听。")
+        } else {
+          Text("快速识别适合旋律突出的片段。若伴奏干扰较多，可打开增强旋律识别。")
+        }
       }.disabled(busy)
     }
   }
@@ -323,7 +347,7 @@ struct TranscriptionView: View {
               min(end, start + note.start + note.length + 0.22))
           } label: {
             Label(
-              playing ? "停止原声" : "听这处原声 · " + clipClock(start + note.start),
+              activeAudio == .source ? "停止原声" : "听这处原声 · " + clipClock(start + note.start),
               systemImage: "speaker.wave.2")
           }
           HStack(spacing: 7) {
@@ -438,6 +462,7 @@ struct TranscriptionView: View {
   }
   private func returnToAudio() {
     stop()
+    vocalTrack = nil
     editor = MelodyEdit()
     practice = nil
     detailed = nil
@@ -450,42 +475,48 @@ struct TranscriptionView: View {
     playerStop = nil
     player?.pause()
     player?.volume = 1
-    overlaying = false
-    playing = false
+    vocalTrack?.audio.pause()
+    activeAudio = nil
     playhead = nil
     previewOrigin = nil
     s.stopReplay()
   }
-  private func listen(_ from: Double, _ until: Double) {
-    if playing {
+  private func listen(_ from: Double, _ until: Double, mode: Audition = .source) {
+    if activeAudio == mode {
       stop()
       return
     }
     stop()
-    guard let player, until > from else { return }
-    player.currentTime = from
-    guard player.play() else {
+    // Only the vocal excerpt starts at the selection boundary. Sheet highlights,
+    // the comparison slider and the original player all use source-file seconds.
+    let origin = mode == .vocals ? start : 0
+    guard let audio = mode == .vocals ? vocalTrack?.audio : player, until > from else { return }
+    audio.currentTime = max(0, from - origin)
+    audio.volume = mode == .together ? 0.38 : 1
+    guard audio.play() else {
+      audio.volume = 1
       errorText = "无法播放这段录音。"
       return
     }
-    playing = true
+    activeAudio = mode
     playhead = from
     playerStop = Task { @MainActor in
-      while !Task.isCancelled && player.isPlaying && player.currentTime < until {
-        playhead = player.currentTime
+      while !Task.isCancelled && audio.isPlaying && audio.currentTime + origin < until {
+        playhead = audio.currentTime + origin
         try? await Task.sleep(nanoseconds: 40_000_000)
       }
       guard !Task.isCancelled else { return }
-      player.pause()
-      player.volume = 1
-      if overlaying { s.stopReplay(); overlaying = false }
-      playing = false
+      audio.pause()
+      audio.volume = 1
+      if mode == .together { s.stopReplay() }
+      activeAudio = nil
       playhead = nil
     }
   }
   private func updateRange(_ a: Double, _ b: Double) {
     guard !busy || clip != nil else { return }
     stop()
+    vocalTrack = nil
     start = max(0, min(a, duration - 0.1))
     end = min(duration, max(start + 0.1, b))
     errorText = ""
@@ -497,6 +528,7 @@ struct TranscriptionView: View {
     progress = nil
     busy = false
     stop()
+    vocalTrack = nil
   }
   private func load(_ url: URL, example: Bool = false) {
     cancel()
@@ -528,6 +560,7 @@ struct TranscriptionView: View {
           title = base + "（\(suffix)）"
         }
         sourceType = example ? .solo : .mix
+        separateVocals = false
         if example && duration >= 8.75 { updateRange(0.75, 8.75) } else { updateRange(0, duration) }
         peaks = []
         waveJob?.cancel()
@@ -552,6 +585,7 @@ struct TranscriptionView: View {
     let span = end - start
     let kind = sourceType
     let enhanced = enhanceMix
+    let isolate = useVocals
     let id = UUID()
     ticket = id
     let update: @Sendable (Double) -> Void = { fraction in
@@ -568,13 +602,18 @@ struct TranscriptionView: View {
       }
       let worker = Task.detached(priority: .userInitiated) {
         try Transcriber.analyze(
-          url: clip.url, start: offset, duration: span, sourceType: kind, enhanceMix: enhanced, progress: update)
+          url: clip.url, start: offset, duration: span, sourceType: kind, enhanceMix: enhanced,
+          separateVocals: isolate, progress: update)
       }
       do {
         let draft = try await withTaskCancellationHandler(
           operation: { try await worker.value }, onCancel: { worker.cancel() })
         try Task.checkCancellation()
         guard !draft.notes.isEmpty else { throw Transcriber.Problem.noMelody }
+        if let preview = draft.vocalPreview {
+          vocalTrack = try? VocalTrack(preview)
+          if vocalTrack == nil { errorText = "人声试听暂不可用，可用原声和琴声核对。" }
+        }
         editor = MelodyEdit(notes: draft.notes, span: span, phase: draft.beatPhase)
         bpm = draft.bpm
         tonic = draft.tonic
@@ -594,7 +633,7 @@ struct TranscriptionView: View {
     }
   }
   private var speed: Double { slow ? (bpm > 120 ? 0.5 : 0.75) : 1 }
-  private enum Audition { case source, piano, together }
+  private enum Audition { case source, vocals, piano, together }
 
   private func comparison(_ song: Song, _ full: Song) -> some View {
     VStack(spacing: 9) {
@@ -624,12 +663,21 @@ struct TranscriptionView: View {
         }), in: start...max(start + 0.01, end - 0.1))
           .accessibilityLabel("对照起点").accessibilityValue(clipClock(compareFrom))
       }
-      HStack {
-        compareButton("原声", mode: .source, icon: "speaker.wave.2", song: song)
-        Spacer()
-        compareButton("琴声", mode: .piano, icon: "pianokeys", song: song)
-        Spacer()
-        compareButton("合听", mode: .together, icon: "waveform", song: song)
+      VStack(spacing: 0) {
+        if vocalTrack != nil {
+          HStack {
+            compareButton("原声", mode: .source, icon: "speaker.wave.2", song: song)
+            compareButton("人声", mode: .vocals, icon: "mic", song: song)
+          }
+        }
+        HStack {
+          if vocalTrack == nil {
+            compareButton("原声", mode: .source, icon: "speaker.wave.2", song: song)
+          }
+          compareButton("琴声", mode: .piano, icon: "pianokeys", song: song)
+          compareButton("合听", mode: .together, icon: "waveform", song: song)
+            .accessibilityHint("原声和琴声同时播放")
+        }
       }.buttonStyle(.borderless).font(.subheadline.bold())
       if song.shift != 0 {
         Text("已移调，琴声会与原声不同。关闭白键优先可还原音高。")
@@ -645,14 +693,14 @@ struct TranscriptionView: View {
     }
   }
   private func compareButton(_ text: String, mode: Audition, icon: String, song: Song) -> some View {
-    let isOn = overlaying ? mode == .together
-      : (mode == .source && playing) || (mode == .piano && previewOrigin != nil && s.previewing)
+    let isOn = activeAudio == mode
+      || (activeAudio == nil && mode == .piano && previewOrigin != nil && s.previewing)
     return Button {
       if isOn { stop() } else { compare(song, mode: mode) }
     } label: {
       Label(isOn ? "停止" : text, systemImage: isOn ? "stop.fill" : icon)
-        .frame(minHeight: 34)
-    }.disabled(proposal != nil && mode != .source)
+        .frame(maxWidth: .infinity, minHeight: 44)
+    }.disabled(proposal != nil && (mode == .piano || mode == .together))
   }
   private func compare(_ song: Song, mode: Audition) {
     stop()
@@ -660,7 +708,7 @@ struct TranscriptionView: View {
     let from = compareFrom
     let until = min(end, from + comparisonLength)
     guard until > from else { return }
-    if mode == .source { listen(from, until); return }
+    if mode == .source || mode == .vocals { listen(from, until, mode: mode); return }
     let unit = 60 / bpm
     var events = [PlayEvent]()
     for note in song.comparisonNotes(from: from, until: until) {
@@ -672,10 +720,8 @@ struct TranscriptionView: View {
       return
     }
     if mode == .together {
-      listen(from, until)
-      guard playing else { return }
-      player?.volume = 0.38
-      overlaying = true
+      listen(from, until, mode: mode)
+      guard activeAudio == .together else { return }
     }
     previewOrigin = from
     s.replay(events)

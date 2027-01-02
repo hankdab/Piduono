@@ -1,6 +1,6 @@
 import AVFoundation
 // Standalone macOS harness. No user audio, downloads or third-party dependencies.
-// swiftc -O App/{Transcriber,MelodyTracker,MelodyTempo,PitchNetwork,MelodyPath}.swift Tests/PitchChecks.swift -o /tmp/duo-pitch
+// swiftc -O App/{Transcriber,MelodyTracker,MelodyTempo,PitchNetwork,MelodyPath,VocalSeparator}.swift Tests/PitchChecks.swift -o /tmp/duo-pitch
 // /tmp/duo-pitch --train   # prints deterministic logistic fit and held-out diagnostics
 // /tmp/duo-pitch           # checks models + local audio decoding
 import Foundation

@@ -19,3 +19,6 @@ build/
 .env.*
 Local*.xcconfig
 ExportOptions*.plist
+
+# Local copy of the source model, distributed in Models/Stems instead.
+/App/ThirdParty/Stems.mlmodel

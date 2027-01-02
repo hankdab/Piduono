@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 builddir=$(mktemp -d "${TMPDIR:-/tmp}/DuoTests.XXXXXXXX")
 trap 'rm -rf "$builddir"' EXIT
 export CLANG_MODULE_CACHE_PATH="$builddir/cache"
-transcription=(App/Transcriber.swift App/MelodyTracker.swift App/MelodyTempo.swift App/PitchNetwork.swift App/MelodyPath.swift)
+transcription=(App/Transcriber.swift App/MelodyTracker.swift App/MelodyTempo.swift App/PitchNetwork.swift App/MelodyPath.swift App/VocalSeparator.swift)
 swiftc -O App/Music.swift Tests/ScoreChecks.swift -o "$builddir/score"
 "$builddir/score"
 swiftc -O App/Audio.swift App/Music.swift App/Take.swift Tests/TakeChecks.swift -o "$builddir/take"
@@ -22,6 +22,10 @@ swiftc -O App/Music.swift "${transcription[@]}" App/MelodyEdit.swift App/Practic
 swiftc -O "${transcription[@]}" Tests/MelodyPathChecks.swift -o "$builddir/path"
 "$builddir/path"
 xcrun coremlcompiler compile App/ThirdParty/NMP.mlpackage "$builddir"
+/bin/sh Scripts/assemble-stems.sh "$builddir"
+xcrun coremlcompiler compile "$builddir/Stems.mlmodel" "$builddir"
+swiftc -O "${transcription[@]}" Tests/VocalChecks.swift -o "$builddir/vocal"
+"$builddir/vocal"
 # Decode only the bundled synthetic exercise. Missing FFmpeg does not prevent
 # the Swift-only checks above from running. A decoding or analysis error fails.
 if command -v ffmpeg >/dev/null 2>&1; then
